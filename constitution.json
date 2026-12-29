@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "worldWipes": false,
+  "paidExclusiveBis": false,
+  "maxGzippedDownloadKb": 3500,
+  "coreRendererGzippedKb": 600,
+  "agentLimits": {
+    "maxToolCallsPerPr": 40,
+    "jobTimeoutMinutes": 25,
+    "sameProposalFailureLimit": 3,
+    "tier1CostUsd": 3,
+    "tier2CostUsd": 8,
+    "monthlyCostUsd": 150
+  },
+  "tiers": {
+    "tier1": ["packages/content-packs/", "shaders/palettes/"],
+    "tier2": ["packages/plugins/", "packages/core-engine/"],
+    "tier3": ["packages/economy/", "infra/", ".github/workflows/", "constitution.json"]
+  }
+}

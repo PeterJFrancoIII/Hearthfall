@@ -1,0 +1,2 @@
+<class 'str'>
+'{\n  "ok": true,\n  "model": "z-image",\n  "seed": 12345,\n  "width": 256,\n  "height": 256,\n  "style_refs": [],\n  "files": [\n    "D:\\\\Local_LLMs\\\\ASUS G18 Local LLM 12.19.26\\\\App Development\\\\Crowd Sourced Game\\\\tests\\\\asset-forge-output\\\\z-image_12345_mjolnir_2d_00003_.png"\n  ]\n}'

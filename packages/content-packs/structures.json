@@ -1,0 +1,9 @@
+[
+  {"id":"floor","name":"Foundation","primitive":0,"cost":{"wood":2,"stone":1,"shard":0}},
+  {"id":"wall","name":"Timber Wall","primitive":1,"cost":{"wood":3,"stone":0,"shard":0}},
+  {"id":"doorway","name":"Doorway","primitive":2,"cost":{"wood":3,"stone":1,"shard":0}},
+  {"id":"roof","name":"Sloped Roof","primitive":3,"cost":{"wood":4,"stone":1,"shard":0}},
+  {"id":"pillar","name":"Pillar","primitive":4,"cost":{"wood":2,"stone":2,"shard":0}},
+  {"id":"stair","name":"Stair","primitive":5,"cost":{"wood":3,"stone":1,"shard":0}},
+  {"id":"hearth","name":"Hearth Core","primitive":6,"cost":{"wood":6,"stone":4,"shard":2}}
+]

@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "seed": 12345,
+  "resolution": 256,
+  "tileable": true,
+  "maps": {
+    "basecolor": "D:\\Local_LLMs\\ASUS G18 Local LLM 12.19.26\\App Development\\Crowd Sourced Game\\tests\\asset-forge-output\\pbr_12345_basecolor.png",
+    "normal": "D:\\Local_LLMs\\ASUS G18 Local LLM 12.19.26\\App Development\\Crowd Sourced Game\\tests\\asset-forge-output\\pbr_12345_normal.png",
+    "height": "D:\\Local_LLMs\\ASUS G18 Local LLM 12.19.26\\App Development\\Crowd Sourced Game\\tests\\asset-forge-output\\pbr_12345_height.png",
+    "roughness": "D:\\Local_LLMs\\ASUS G18 Local LLM 12.19.26\\App Development\\Crowd Sourced Game\\tests\\asset-forge-output\\pbr_12345_roughness.png",
+    "metallic": "D:\\Local_LLMs\\ASUS G18 Local LLM 12.19.26\\App Development\\Crowd Sourced Game\\tests\\asset-forge-output\\pbr_12345_metallic.png"
+  }
+}

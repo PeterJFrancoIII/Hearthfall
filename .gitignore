@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dev-dist/
+coverage/
+.vite/
+*.local
+*.log
+.DS_Store
+tests/human-server.pid
+tests/env-inspect.json
+tests/asset-nodes.json
+tests/human-server-check.json

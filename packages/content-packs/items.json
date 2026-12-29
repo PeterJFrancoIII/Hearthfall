@@ -1,0 +1,8 @@
+[
+  {"id":"axe","name":"Timber Axe","description":"A dependable starter tool. Gather wood twice as fast.","tier":1,"cost":{"wood":4,"stone":0,"shard":0}},
+  {"id":"pickaxe","name":"Stone Pick","description":"Cracks stone nodes for a steady supply.","tier":1,"cost":{"wood":3,"stone":2,"shard":0}},
+  {"id":"blade","name":"Shard Blade","description":"Tier-2 gear. Deal damage to the Mist Warden.","tier":2,"cost":{"wood":2,"stone":2,"shard":1}},
+  {"id":"turret","name":"Watch Turret","description":"A placed companion that fires at the Mist Warden.","tier":2,"cost":{"wood":5,"stone":2,"shard":2}},
+  {"id":"ward","name":"Hearth Ward","description":"Slows nearby structure weathering without a tax.","tier":1,"cost":{"wood":4,"stone":2,"shard":1}},
+  {"id":"wayfarer","name":"Wayfarer Kit","description":"A lightweight traversal kit for longer expeditions.","tier":1,"cost":{"wood":3,"stone":2,"shard":0}}
+]
