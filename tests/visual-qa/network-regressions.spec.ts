@@ -70,6 +70,36 @@ test('a dropped action result can be retried with the same action ID', async ({ 
   }
 });
 
+test('regrows an exhausted node after host promotion in a real browser shard', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { contexts, pages } = await openPair(browser);
+  try {
+    await joinRoom(pages);
+    const { host, guest } = await electedPages(pages);
+    await installControl(host);
+    const node = await guest.evaluate(() => window.__hearthfallDebug?.resourceNodes().find((candidate) => candidate.kind === 'wood'));
+    if (!node) throw new Error('No wood node available for regrowth handoff.');
+    await host.evaluate(({ nodeId, amount, remainingSeconds }) => {
+      window.__hearthfallNetworkQA?.setGathered(nodeId, amount, remainingSeconds);
+    }, { nodeId: node.id, amount: node.amount, remainingSeconds: 20 });
+    await expect.poll(() => guest.evaluate((nodeId) => window.__hearthfallDebug?.snapshot().gathered[nodeId], node.id), { timeout: 60_000 }).toBe(node.amount);
+
+    await host.locator('#shard-button').click();
+    await expect(guest.locator('#peer-status')).toContainText('1/8', { timeout: 60_000 });
+    await expect.poll(() => guest.evaluate(() => window.__hearthfallDebug?.isHost())).toBe(true);
+    await expect.poll(() => guest.evaluate((nodeId) => window.__hearthfallDebug?.snapshot().gathered[nodeId], node.id), { timeout: 30_000 }).toBeUndefined();
+
+    const before = await guest.evaluate(() => window.__hearthfallDebug?.snapshot().inventory.wood);
+    if (before === undefined) throw new Error('Missing wood inventory after regrowth.');
+    await guest.evaluate((target) => window.__hearthfallDebug?.moveTo(target), node);
+    await guest.locator('[data-action="gather"]').click();
+    await expect.poll(() => guest.evaluate(() => window.__hearthfallDebug?.snapshot().inventory.wood)).toBe(before + 1);
+    await expect.poll(() => guest.evaluate((nodeId) => window.__hearthfallDebug?.snapshot().gathered[nodeId], node.id)).toBe(1);
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
+  }
+});
+
 test('a delayed snapshot from a departed host cannot roll back promoted state', async ({ browser }) => {
   test.setTimeout(180_000);
   const { contexts, pages } = await openPair(browser);

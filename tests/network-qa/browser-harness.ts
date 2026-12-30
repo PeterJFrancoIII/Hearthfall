@@ -1,11 +1,13 @@
 import type { PeerMessage, WorldAction } from '../../packages/core-engine/src/network';
 import { createAuthoritativeSnapshot } from '../../packages/core-engine/src/network';
+import { RESOURCE_REGROWTH_SECONDS } from '../../packages/core-engine/src/rules';
 
 export interface BrowserNetworkControl {
   dropNextActionResult(): void;
   delayState(sourcePeerId: string, wood: number, revision: number, delayMs: number): void;
   retryLastAction(): boolean;
   setWood(wood: number): void;
+  setGathered(nodeId: string, amount: number, remainingSeconds?: number): void;
   message(): string;
 }
 
@@ -61,6 +63,15 @@ export async function installBrowserNetworkControl(): Promise<BrowserNetworkCont
     },
     setWood(wood) {
       game.world.inventory.wood = wood;
+      game.emitForDebug();
+      if (connection.isHost) connection.broadcastState(game.world);
+    },
+    setGathered(nodeId, amount, remainingSeconds = 0) {
+      game.world.gathered[nodeId] = amount;
+      game.world.resourceRegrowth = {
+        ...game.world.resourceRegrowth,
+        [nodeId]: Date.now() / 1000 - (RESOURCE_REGROWTH_SECONDS - remainingSeconds),
+      };
       game.emitForDebug();
       if (connection.isHost) connection.broadcastState(game.world);
     },
