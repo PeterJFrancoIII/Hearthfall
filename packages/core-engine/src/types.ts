@@ -6,6 +6,7 @@ export const BUILDING_TYPES = [
   'pillar',
   'stair',
   'hearth',
+  'watch-turret',
 ] as const;
 
 export type BuildingType = (typeof BUILDING_TYPES)[number];

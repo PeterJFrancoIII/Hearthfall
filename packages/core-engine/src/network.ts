@@ -38,7 +38,7 @@ export interface ShardStatus {
 
 
 const itemIds = ['axe', 'pickaxe', 'blade', 'turret', 'ward', 'wayfarer'] as const;
-const buildingIds = ['floor', 'wall', 'doorway', 'roof', 'pillar', 'stair', 'hearth'] as const;
+const buildingIds = ['floor', 'wall', 'doorway', 'roof', 'pillar', 'stair', 'hearth', 'watch-turret'] as const;
 const coordinate = z.number().finite().min(-30).max(30);
 const resourceSchema = z.object({
   wood: z.number().int().nonnegative(),

@@ -32,6 +32,7 @@ JOBS = (
     ("wayfarer", "wayfarer.glb", "z-image_481516_mjolnir_2d_00007_.png"),
     ("mist-warden", "mist-warden.glb", "z-image_1445131566_mjolnir_2d_00005_.png"),
     ("hearth-core", "hearth-core.glb", "z-image_873159814_mjolnir_2d_00006_.png"),
+    ("watch-turret", "watch-turret.glb", "z-image_645148906_mjolnir_2d_00008_.png"),
 )
 
 

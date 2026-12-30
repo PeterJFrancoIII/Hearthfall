@@ -89,15 +89,16 @@ test('places and persists every building primitive', async ({ page }) => {
   await openGame(page);
   const nodes = await page.evaluate(() => window.__hearthfallDebug?.resourceNodes() ?? []);
   const resourceNodes = [
-    ...nodes.filter((node) => node.kind === 'wood').slice(0, 4),
-    ...nodes.filter((node) => node.kind === 'stone').slice(0, 3),
+    ...nodes.filter((node) => node.kind === 'wood').slice(0, 5),
+    ...nodes.filter((node) => node.kind === 'stone').slice(0, 5),
+    ...nodes.filter((node) => node.kind === 'shard').slice(0, 1),
   ];
   for (const node of resourceNodes) await gatherAll(page, node);
 
-  const types: BuildingType[] = ['floor', 'wall', 'doorway', 'roof', 'pillar', 'stair', 'hearth'];
+  const types: BuildingType[] = ['floor', 'wall', 'doorway', 'roof', 'pillar', 'stair', 'hearth', 'watch-turret'];
   const positions = [
     { x: 4, z: 4 }, { x: 6, z: 4 }, { x: 8, z: 4 }, { x: 10, z: 4 },
-    { x: 4, z: 6 }, { x: 6, z: 6 }, { x: 8, z: 6 },
+    { x: 4, z: 6 }, { x: 6, z: 6 }, { x: 8, z: 6 }, { x: 10, z: 6 },
   ];
   for (const [index, type] of types.entries()) {
     await moveTo(page, positions[index] ?? { x: 4, z: 4 });
@@ -106,7 +107,7 @@ test('places and persists every building primitive', async ({ page }) => {
     await page.locator('#place-building').click();
   }
   const beforeReload = await snapshot(page);
-  expect(beforeReload.structures).toHaveLength(8);
+  expect(beforeReload.structures).toHaveLength(9);
   for (const type of types) expect(beforeReload.structures.some((structure) => structure.typeId === type)).toBe(true);
   await page.evaluate(() => window.__hearthfallDebug?.persist());
   await page.reload();

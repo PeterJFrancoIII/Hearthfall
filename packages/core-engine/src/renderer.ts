@@ -124,7 +124,7 @@ function disposeObject(root: THREE.Object3D): void {
   for (const material of materials) material.dispose();
 }
 
-const BUILDING_TYPES: readonly BuildingType[] = ['floor', 'wall', 'doorway', 'roof', 'pillar', 'stair', 'hearth'];
+const BUILDING_TYPES: readonly BuildingType[] = ['floor', 'wall', 'doorway', 'roof', 'pillar', 'stair', 'hearth', 'watch-turret'];
 
 function makeBuildingGeometry(typeId: BuildingType): THREE.BufferGeometry {
   let geometry: THREE.BufferGeometry;
@@ -136,6 +136,7 @@ function makeBuildingGeometry(typeId: BuildingType): THREE.BufferGeometry {
     case 'pillar': geometry = new THREE.CylinderGeometry(0.22, 0.28, 1.8, 6); break;
     case 'stair': geometry = new THREE.BoxGeometry(1.4, 0.25, 1.2); break;
     case 'hearth': geometry = new THREE.CylinderGeometry(0.6, 0.85, 0.8, 6); break;
+    case 'watch-turret': geometry = new THREE.CylinderGeometry(0.22, 0.28, 1.8, 6); break;
   }
   const uv = geometry.getAttribute('uv');
   const typeIndex = BUILDING_TYPES.indexOf(typeId);
@@ -175,7 +176,9 @@ export class GameRenderer {
   private playerModel: THREE.Group | undefined;
   private bossModel: THREE.Group | undefined;
   private hearthTemplate: THREE.Group | undefined;
+  private turretTemplate: THREE.Group | undefined;
   private readonly hearthModels = new Map<string, THREE.Group>();
+  private readonly turretModels = new Map<string, THREE.Group>();
   private currentStructures: Structure[] = [];
   private readonly clock = new THREE.Clock();
   private disposed = false;
@@ -279,6 +282,13 @@ export class GameRenderer {
       this.scene.add(model);
       this.syncBuildings(this.currentStructures);
     }).catch(() => undefined);
+    void load('watch-turret', 1.5).then((model) => {
+      if (!model) return;
+      this.turretTemplate = model;
+      model.visible = false;
+      this.scene.add(model);
+      this.syncBuildings(this.currentStructures);
+    }).catch(() => undefined);
   }
 
   private readonly resize = (): void => {
@@ -294,6 +304,7 @@ export class GameRenderer {
       wayfarer: this.playerModelBounds,
       'mist-warden': this.bossModel ? new THREE.Box3().setFromObject(this.bossModel).getSize(new THREE.Vector3()).toArray() : undefined,
       'hearth-core': this.hearthTemplate ? new THREE.Box3().setFromObject(this.hearthTemplate).getSize(new THREE.Vector3()).toArray() : undefined,
+      'watch-turret': this.turretTemplate ? new THREE.Box3().setFromObject(this.turretTemplate).getSize(new THREE.Vector3()).toArray() : undefined,
     };
   }
 
@@ -377,7 +388,7 @@ export class GameRenderer {
         this.buildingCapacities.set(typeId, Math.max(count, 32));
         this.scene.add(batch);
       }
-      batch.count = typeId === 'hearth' && this.hearthTemplate ? 0 : count;
+      batch.count = (typeId === 'hearth' && this.hearthTemplate) || (typeId === 'watch-turret' && this.turretTemplate) ? 0 : count;
     }
     for (const [typeId, batch] of this.buildingBatches) {
       if ((counts.get(typeId) ?? 0) === 0) {
@@ -391,6 +402,7 @@ export class GameRenderer {
     }
 
     this.syncHearthModels(structures);
+    this.syncTurretModels(structures);
 
     const indices = new Map<BuildingType, number>();
     for (const structure of structures) {
@@ -427,6 +439,29 @@ export class GameRenderer {
         model = this.hearthTemplate.clone(true) as THREE.Group;
         model.visible = true;
         this.hearthModels.set(structure.id, model);
+        this.scene.add(model);
+      }
+      model.position.set(structure.x, structure.y + 0.1, structure.z);
+      model.rotation.y = structure.rotation * Math.PI / 2;
+    }
+  }
+
+  private syncTurretModels(structures: Structure[]): void {
+    const turrets = structures.filter((structure) => structure.typeId === 'watch-turret');
+    const activeIds = new Set(turrets.map((structure) => structure.id));
+    for (const [id, model] of this.turretModels) {
+      if (!activeIds.has(id)) {
+        this.scene.remove(model);
+        this.turretModels.delete(id);
+      }
+    }
+    if (!this.turretTemplate) return;
+    for (const structure of turrets) {
+      let model = this.turretModels.get(structure.id);
+      if (!model) {
+        model = this.turretTemplate.clone(true) as THREE.Group;
+        model.visible = true;
+        this.turretModels.set(structure.id, model);
         this.scene.add(model);
       }
       model.position.set(structure.x, structure.y + 0.1, structure.z);

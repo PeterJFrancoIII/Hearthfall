@@ -19,9 +19,9 @@ const itemSchema = z.object({
 });
 
 const structureSchema = z.object({
-  id: z.enum(['floor', 'wall', 'doorway', 'roof', 'pillar', 'stair', 'hearth']),
+  id: z.enum(['floor', 'wall', 'doorway', 'roof', 'pillar', 'stair', 'hearth', 'watch-turret']),
   name: z.string().min(1),
-  primitive: z.number().int().min(0).max(6),
+  primitive: z.number().int().min(0).max(7),
   cost: resourceSchema,
 });
 

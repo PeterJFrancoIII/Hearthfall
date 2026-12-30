@@ -35,9 +35,9 @@ The production PWA is written to `dist/`. The current bundle is below the 3.5 MB
 
 ## Current scope
 
-The playable slice includes a sunlit coast and mist-ruin boss zone, gathering, six craftable items, seven building primitives, persistent local saves, lazy three-stage decay and blueprint vaulting, host/join WebRTC shard setup, dual-path boss combat, and local Wish Forge scoring/voting.
+The playable slice includes a sunlit coast and mist-ruin boss zone, gathering, six craftable items, eight building primitives, persistent local saves, lazy three-stage decay and blueprint vaulting, host/join WebRTC shard setup, dual-path boss combat, and local Wish Forge scoring/voting.
 
-The full Cloudflare D1/R2/Vectorize economy, authoritative host migration, WebGPU renderer, ECS/physics integration, and autonomous CI pipeline remain infrastructure work rather than claims of completed production systems.
+The full Cloudflare D1/R2/Vectorize economy, WebGPU renderer, ECS/physics integration, and autonomous CI pipeline remain infrastructure work rather than claims of completed production systems. Host migration now preserves authoritative shared state through deterministic peer handoff.
 
 ## Architecture
 

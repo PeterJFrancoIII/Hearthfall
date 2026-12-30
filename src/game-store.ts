@@ -209,6 +209,7 @@ export class GameStore {
     }
     const result = placeStructure(this.world, input);
     this.message = result.message;
+    if (result.ok) this.refreshEncounter();
     this.emit();
     void this.persist();
   }
@@ -220,6 +221,7 @@ export class GameStore {
     }
     const result = maintainNearbyStructure(this.world, this.world.player.x, this.world.player.z);
     this.message = result.message;
+    if (result.ok) this.refreshEncounter();
     this.emit();
     void this.persist();
   }
@@ -282,7 +284,7 @@ export class GameStore {
     const playerHealth = this.encounter.playerHealth;
     this.encounter.setOptions({
       tierTwoGear: (this.world.inventory.items.blade ?? 0) > 0,
-      turret: (this.world.inventory.items.turret ?? 0) > 0,
+      turret: (this.world.inventory.items.turret ?? 0) > 0 || this.world.structures.some((structure) => structure.typeId === 'watch-turret' && structure.hp > 0),
     });
     this.encounter.syncProgress(this.world.boss.defeated, this.world.boss.health, this.world.boss.parries);
     this.encounter.playerHealth = playerHealth;

@@ -17,6 +17,16 @@ describe('persistent save format', () => {
     expect(decoded.lastMaintainedEpochHr).toBe(structure.lastMaintainedEpochHr);
   });
 
+  it('appends a Watch Turret type without changing existing structure IDs', () => {
+    const world = createInitialWorld();
+    const structure = { ...world.structures[0]!, id: 'turret-test', typeId: 'watch-turret' as const };
+    const encoded = encodeStructureRecord(structure);
+    expect(encoded.byteLength).toBe(20);
+    expect(new DataView(encoded.buffer).getUint16(6, true)).toBe(8);
+    expect(decodeStructureRecord(encoded).typeId).toBe('watch-turret');
+    expect(encodeStructureRecord(world.structures[0]!)[6]).toBe(7);
+  });
+
   it('rejects unsupported future schemas instead of destroying saves', () => {
     const world = createInitialWorld();
     expect(() => migrateSave({ ...world, schemaVersion: 2 })).toThrow('Unsupported save schema');
