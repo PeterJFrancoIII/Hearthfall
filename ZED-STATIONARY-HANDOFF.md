@@ -12,7 +12,7 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 
 - The source prototype is implemented; it is not a finished production release.
 - Typecheck, **8 test files / 57 Vitest tests**, production build, and **12 Playwright tests** have passed across development, production, and multiplayer suites.
-- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Commit `639d2ec` (exactly-once shard actions) is pushed to `main`; the current Wayfarer Ally asset increment is recorded below after its commit.
+- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Commits `639d2ec` (exactly-once shard actions) and `1107c68` (generated ally avatar) are pushed to `main`; `origin/main` is the current baseline.
 - No Tier 3 infrastructure file is changed in the current increments.
 
 ## First actions for the stationary agent
@@ -61,7 +61,7 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 - `0b4d892`: shard host handoff preserves authoritative shared state; deterministic and real three-browser regressions pass.
 - `1c6b9d8`: native TRELLIS.2 Watch Turret GLB, appended building/save ID, renderer integration, immediate combat activation, and persistence coverage.
 - `639d2ec`: request-only host-authoritative actions, action IDs/retries/results, exact multiplayer browser assertions, and newest-snapshot host handoff. Verified with **57 Vitest tests**, **12 Playwright tests**, typecheck, and production build.
-- Current uncommitted increment: Wayfarer Ally 2D concept and TRELLIS.2 GLB, remote-avatar 3D rendering with sprite fallback, and model lifecycle browser assertions. Full gate passed: typecheck, **57 Vitest tests**, **12 Playwright tests**, and production build. Commit and push are recorded after completion.
+- `1107c68`: Wayfarer Ally 2D concept and TRELLIS.2 GLB, remote-avatar 3D rendering with sprite fallback, and model lifecycle browser assertions. Full gate passed: typecheck, **57 Vitest tests**, **12 Playwright tests**, and production build.
 - Final production gzip: **2,224.15 kB / 2,224,150 bytes total** and **251.55 kB / 251,552 bytes initial renderer**, within the 3,500/600 kB budgets. PWA precache contains 13 entries.
 - Push with:
 
