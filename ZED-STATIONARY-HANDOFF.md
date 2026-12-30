@@ -11,8 +11,8 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 ## Current baseline
 
 - The source prototype is implemented; it is not a finished production release.
-- Typecheck, **8 test files / 60 Vitest tests**, production build, and **16 Playwright tests** have passed across development, production, and multiplayer suites on the current worktree.
-- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Commits `639d2ec`, `1107c68`, `caf1567`, `8c18e04`, `e0df50c`, `ae9a066`, `b167490`, `0c73155`, `c47527b`, and `fb13c49` (verified shard reconnect) are pushed to `main`; `origin/main` is the current baseline.
+- Typecheck, **8 test files / 61 Vitest tests**, production build, and **16 Playwright tests** have passed across development, production, and multiplayer suites on the current worktree.
+- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Commits `639d2ec`, `1107c68`, `caf1567`, `8c18e04`, `e0df50c`, `ae9a066`, `b167490`, `0c73155`, `c47527b`, `fb13c49` (verified shard reconnect), and `c077a98` (delayed old-host snapshots) are pushed to `main`; `origin/main` is the current baseline.
 - No Tier 3 infrastructure file is changed in the current increments.
 
 ## First actions for the stationary agent
@@ -69,6 +69,7 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 - `0c73155`: exhausted regrowth-due nodes remain selectable for gathering; a real-store multiplayer regression verifies non-host gathering, authoritative propagation, and timestamp preservation through host promotion. Full gate passed: typecheck, **60 Vitest tests**, **14 Playwright tests**, and production build.
 - `c47527b`: added a real two-context WebRTC browser regression where a placed Watch Turret defeats the Mist Warden through host-authoritative multiplayer and both peers retain the turret and matching victory state.
 - `fb13c49`: reconnects now await the previous room teardown and clear Trystero's persisted app identity before joining again, preventing stale room/identity state from breaking rejoin. Added a real two-browser regression proving a guest leave/rejoin preserves exact shared state with one elected host. Full gate passed: typecheck, **60 Vitest tests**, **16 Playwright tests** (11 development, 1 production, 4 multiplayer), and production build.
+- `c077a98`: ignores a delayed snapshot from a departed old host after promotion without applying duplicate state or changing the authoritative world. Verified with typecheck, **61 Vitest tests**, **16 Playwright tests**, and production build.
 - Final production gzip: **2,224.39 kB / 2,224,394 bytes total** and **251.79 kB / 251,794 bytes initial renderer**, within the 3,500/600 kB budgets. PWA precache contains 13 entries.
 - Push with:
 
