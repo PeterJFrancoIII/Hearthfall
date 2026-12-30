@@ -12,7 +12,7 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 
 - The source prototype is implemented; it is not a finished production release.
 - Typecheck, **8 test files / 57 Vitest tests**, production build, and **12 Playwright tests** have passed across development, production, and multiplayer suites.
-- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Commits `2e0a861`, `0b4d892`, and `1c6b9d8` were previously pushed to `main`; the current verified networking increment is recorded below after its commit.
+- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Commit `639d2ec` (exactly-once shard actions) is pushed to `main`; the current Wayfarer Ally asset increment is recorded below after its commit.
 - No Tier 3 infrastructure file is changed in the current increments.
 
 ## First actions for the stationary agent
@@ -43,7 +43,7 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 - The terminal wrapper on this Windows workstation has intermittently returned exit code 255, truncated output, or terminated background processes. Prefer bounded commands and capture output to files when necessary. PowerShell profiles may print an unrelated `conda` error; use `cmd.exe /d /s /c` for project commands.
 - GitHub CLI authentication works, but its OAuth token cannot update `.github/workflows/ci.yml` without `workflow` scope. SSH push authentication works through the repository-local `.git/hearthfall-github` key registered as `Hearthfall development agent`; do not print or commit private keys or tokens.
 - Two-context and three-context WebRTC tests pass, including exact single-action deltas, remote avatar lifecycle, late-peer promotion, original-host departure, and shared-state convergence. Non-host actions are request-only and host-authoritative; dropped responses time out after five seconds and can be retried with the same action ID. Unit coverage includes duplicates, retries, stale results, host departure, and newest-snapshot handoff. Reconnects and delayed old-host snapshots still need dedicated browser QA.
-- The external Asset Forge bridge reported success for the Watch Turret without producing a project GLB. The game's verified native ComfyUI script in `scripts/generate_3d_assets.py` produced four GLB assets in `public/models/`; see `scripts/3D-ASSET-GENERATION.md`.
+- The external Asset Forge bridge reported success for the Watch Turret without producing a project GLB. The game's verified native ComfyUI script in `scripts/generate_3d_assets.py` produced five GLB assets in `public/models/`, including the Wayfarer Ally remote-avatar model; see `scripts/3D-ASSET-GENERATION.md`.
 - The current renderer is Three.js/WebGL with lazy Rapier physics. The framework's full WebGPU/ECS/Cloudflare vision remains future work.
 - Preserve existing tests. Do not weaken or delete a test to make CI pass.
 
@@ -60,8 +60,9 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 - `2e0a861`: Wayfarer Kit grants 25% walking/running speed in physics and fallback movement.
 - `0b4d892`: shard host handoff preserves authoritative shared state; deterministic and real three-browser regressions pass.
 - `1c6b9d8`: native TRELLIS.2 Watch Turret GLB, appended building/save ID, renderer integration, immediate combat activation, and persistence coverage.
-- Current uncommitted increment: request-only host-authoritative actions, action IDs/retries/results, exact multiplayer browser assertions, and newest-snapshot host handoff. Verified with **57 Vitest tests**, **12 Playwright tests**, typecheck, and production build; commit and push are recorded after completion.
-- Final production gzip: **2,139.15 kB / 2,139,150 bytes total** and **251.39 kB / 251,393 bytes initial renderer**, within the 3,500/600 kB budgets.
+- `639d2ec`: request-only host-authoritative actions, action IDs/retries/results, exact multiplayer browser assertions, and newest-snapshot host handoff. Verified with **57 Vitest tests**, **12 Playwright tests**, typecheck, and production build.
+- Current uncommitted increment: Wayfarer Ally 2D concept and TRELLIS.2 GLB, remote-avatar 3D rendering with sprite fallback, and model lifecycle browser assertions. Full gate passed: typecheck, **57 Vitest tests**, **12 Playwright tests**, and production build. Commit and push are recorded after completion.
+- Final production gzip: **2,224.15 kB / 2,224,150 bytes total** and **251.55 kB / 251,552 bytes initial renderer**, within the 3,500/600 kB budgets. PWA precache contains 13 entries.
 - Push with:
 
   ```text

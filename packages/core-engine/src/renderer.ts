@@ -171,6 +171,8 @@ export class GameRenderer {
   private readonly hearthLight = new THREE.PointLight('#ffb45e', 8, 9, 2);
   private readonly playerSprite: THREE.Sprite;
   private readonly remoteSprites = new Map<string, THREE.Sprite>();
+  private readonly remoteModels = new Map<string, THREE.Group>();
+  private wayfarerAllyTemplate: THREE.Group | undefined;
   private readonly bossSprite: THREE.Sprite;
   private readonly bossLight: THREE.PointLight;
   private playerModel: THREE.Group | undefined;
@@ -289,6 +291,12 @@ export class GameRenderer {
       this.scene.add(model);
       this.syncBuildings(this.currentStructures);
     }).catch(() => undefined);
+    void load('wayfarer-ally', 1.8).then((model) => {
+      if (!model) return;
+      this.wayfarerAllyTemplate = model;
+      model.visible = false;
+      this.scene.add(model);
+    }).catch(() => undefined);
   }
 
   private readonly resize = (): void => {
@@ -305,7 +313,12 @@ export class GameRenderer {
       'mist-warden': this.bossModel ? new THREE.Box3().setFromObject(this.bossModel).getSize(new THREE.Vector3()).toArray() : undefined,
       'hearth-core': this.hearthTemplate ? new THREE.Box3().setFromObject(this.hearthTemplate).getSize(new THREE.Vector3()).toArray() : undefined,
       'watch-turret': this.turretTemplate ? new THREE.Box3().setFromObject(this.turretTemplate).getSize(new THREE.Vector3()).toArray() : undefined,
+      'wayfarer-ally': this.wayfarerAllyTemplate ? new THREE.Box3().setFromObject(this.wayfarerAllyTemplate).getSize(new THREE.Vector3()).toArray() : undefined,
     };
+  }
+
+  remoteAvatarModelCount(): number {
+    return this.remoteModels.size;
   }
 
   setRemoteAvatars(avatars: ReadonlyMap<string, { x: number; z: number }>): void {
@@ -318,14 +331,40 @@ export class GameRenderer {
         this.remoteSprites.delete(id);
       }
     }
+    for (const [id, model] of this.remoteModels) {
+      if (!activeIds.has(id)) {
+        this.scene.remove(model);
+        this.remoteModels.delete(id);
+        const sprite = this.remoteSprites.get(id);
+        if (sprite) {
+          this.scene.remove(sprite);
+          sprite.material.map?.dispose();
+          sprite.material.dispose();
+          this.remoteSprites.delete(id);
+        }
+      }
+    }
     for (const [id, position] of avatars) {
+      let model = this.remoteModels.get(id);
       let sprite = this.remoteSprites.get(id);
-      if (!sprite) {
+      if (!model && this.wayfarerAllyTemplate) {
+        model = this.wayfarerAllyTemplate.clone(true) as THREE.Group;
+        model.visible = true;
+        this.remoteModels.set(id, model);
+        this.scene.add(model);
+      }
+      if (!model && !sprite) {
         sprite = makeSprite('skirmisher', 1.5);
         this.remoteSprites.set(id, sprite);
         this.scene.add(sprite);
       }
-      sprite.position.set(position.x, 0.06, position.z);
+      if (model) {
+        model.position.set(position.x, 0.06, position.z);
+        if (sprite) sprite.visible = false;
+      } else if (sprite) {
+        sprite.visible = true;
+        sprite.position.set(position.x, 0.06, position.z);
+      }
     }
   }
 

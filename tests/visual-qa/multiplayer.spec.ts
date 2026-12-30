@@ -41,10 +41,12 @@ test('two browser contexts connect to a real WebRTC shard', async ({ browser }) 
     await expect.poll(() => readGather(first)).toEqual(expected);
     await expect.poll(() => readGather(second)).toEqual(expected);
     await expect.poll(() => first.evaluate(() => window.__hearthfallDebug?.remoteAvatarCount())).toBe(1);
+    await expect.poll(() => first.evaluate(() => window.__hearthfallDebug?.remoteAvatarModelCount())).toBe(1);
 
     await second.locator('#shard-button').click();
     await expect(first.locator('#peer-status')).toContainText('1/8', { timeout: 60_000 });
     await expect.poll(() => first.evaluate(() => window.__hearthfallDebug?.remoteAvatarCount())).toBe(0);
+    await expect.poll(() => first.evaluate(() => window.__hearthfallDebug?.remoteAvatarModelCount())).toBe(0);
   } finally {
     await firstContext.close();
     await secondContext.close();

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 const baseUrl = new URL(process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:5173');
 baseUrl.searchParams.set('debug', '1');
 const url = baseUrl.href;
-const modelNames = ['wayfarer', 'mist-warden', 'hearth-core', 'watch-turret'];
+const modelNames = ['wayfarer', 'mist-warden', 'hearth-core', 'watch-turret', 'wayfarer-ally'];
 
 test('renders generated models and persists a built world', async ({ page }) => {
   test.setTimeout(120000);
