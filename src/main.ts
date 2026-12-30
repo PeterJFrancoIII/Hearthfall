@@ -42,7 +42,7 @@ declare global {
       modelBounds: () => Readonly<Record<string, readonly number[] | undefined>>;
       advancePlaytime: (seconds: number) => void;
       persist: () => Promise<void>;
-      regrow: (nodeId: string, nowSeconds?: number) => boolean;
+      regrow: (nodeId: string, nowSeconds?: number) => Promise<boolean>;
       snapshot: () => WorldState;
     };
   }
@@ -71,13 +71,16 @@ if (new URLSearchParams(window.location.search).has('debug')) {
       game.emitForDebug();
     },
     persist: () => game.persist(),
-    regrow: (nodeId, nowSeconds = Date.now() / 1000) => {
+    regrow: async (nodeId, nowSeconds = Date.now() / 1000) => {
       const node = game.nodes.find((candidate) => candidate.id === nodeId);
       if (!node) return false;
       game.world.gathered[nodeId] = node.amount;
       game.world.resourceRegrowth ??= {};
       game.world.resourceRegrowth[nodeId] = nowSeconds - RESOURCE_REGROWTH_SECONDS;
-      return regrowResources(game.world, game.nodes, nowSeconds);
+      const changed = regrowResources(game.world, game.nodes, nowSeconds);
+      game.emitForDebug();
+      if (changed) await game.persist();
+      return changed;
     },
     snapshot: () => structuredClone(game.world),
   };

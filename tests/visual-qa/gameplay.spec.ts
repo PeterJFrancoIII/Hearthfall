@@ -97,6 +97,9 @@ test('regrows an exhausted resource node in the browser', async ({ page }) => {
   expect((await snapshot(page)).gathered[node.id]).toBe(node.amount);
   expect(await page.evaluate((id) => window.__hearthfallDebug?.regrow(id), node.id)).toBe(true);
   await expect.poll(() => page.evaluate((id) => window.__hearthfallDebug?.snapshot().gathered[id], node.id)).toBeUndefined();
+  await page.reload();
+  await expect(page.locator('body')).toHaveClass(/\bready\b/);
+  expect((await snapshot(page)).gathered[node.id]).toBeUndefined();
 });
 
 test('places and persists every building primitive', async ({ page }) => {
