@@ -58,7 +58,6 @@ The external Asset Forge bridge remains a separate integration. The game include
 The following checks were run successfully in the current worktree:
 
 - `npm run typecheck`: passed, including Playwright configuration and tests.
-- `npm run typecheck`: passed, including Playwright configuration and tests.
 - `npm test`: **8 test files, 51 tests passed** (Playwright is excluded through `vitest.config.ts`).
 - `npm run build`: passed; PWA generated 12 precache entries. The build retains Vite's large-chunk warning for the lazy physics module.
 - Development Playwright: **9 tests passed**, covering four GLB assets, first-frame rendering, Wayfarer traversal, resource gathering/regrowth, all eight building primitives, persistence, both boss victory paths, Wish Forge submit/vote, and mobile rendering.
@@ -79,6 +78,6 @@ The production budget check measures every file in `dist/` using Node's gzip imp
 
 ## GitHub handoff
 
-The latest local commits are `2e0a861` (Wayfarer traversal), `0b4d892` (host handoff), and `1c6b9d8` (Watch Turret). The repository-local Ed25519 SSH key under `.git/` is registered with GitHub for pushes; private keys and tokens are not committed. See `ZED-STATIONARY-HANDOFF.md` for the push command and current baseline.
+Commits `2e0a861` (Wayfarer traversal), `0b4d892` (host handoff), and `1c6b9d8` (Watch Turret) were pushed to `main` through the repository-local Ed25519 SSH key under `.git/`; private keys and tokens are not committed. See `ZED-STATIONARY-HANDOFF.md` for the push command and current baseline.
 
 See `ZED-STATIONARY-HANDOFF.md` for the stationary-agent starting point, environment notes, validation commands, and next actions.

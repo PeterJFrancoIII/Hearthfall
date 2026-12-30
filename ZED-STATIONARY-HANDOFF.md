@@ -12,7 +12,7 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 
 - The source prototype is implemented; it is not a finished production release.
 - Typecheck, **8 test files / 51 Vitest tests**, production build, and **12 Playwright tests** have passed across development, production, and multiplayer suites.
-- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Local commits `2e0a861`, `0b4d892`, and `1c6b9d8` are ready to push to `main`.
+- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Commits `2e0a861`, `0b4d892`, and `1c6b9d8` were pushed to `main`; the next documentation update is recorded separately.
 - No Tier 3 infrastructure file is changed in the current increments.
 
 ## First actions for the stationary agent
@@ -31,7 +31,7 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 
    Playwright configurations start and reuse the appropriate Vite development or preview server. Run the three browser commands sequentially on this workstation; its artifact cleanup can race when suites run concurrently.
 3. Start the human-test app with `HEARTHFALL-HUMAN-TEST.bat` or `cmd /c "npm run dev"`, then open the Vite URL.
-4. Push the three verified commits, then address the highest-value remaining work in this order:
+4. Address the highest-value remaining work in this order:
    - Multiplayer duplicate actions, prediction convergence, reconnects, and remote avatar lifecycle coverage.
    - Add a browser test for a placed Watch Turret defeating the Mist Warden; immediate activation already has unit coverage.
    - Extend regrowth QA to verify host-authoritative replication and save/reload timing.
