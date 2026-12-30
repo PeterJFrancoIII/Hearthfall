@@ -11,8 +11,8 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 ## Current baseline
 
 - The source prototype is implemented; it is not a finished production release.
-- Typecheck, **8 test files / 51 Vitest tests**, production build, and **12 Playwright tests** have passed across development, production, and multiplayer suites.
-- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Commits `2e0a861`, `0b4d892`, and `1c6b9d8` were pushed to `main`; the next documentation update is recorded separately.
+- Typecheck, **8 test files / 57 Vitest tests**, production build, and **12 Playwright tests** have passed across development, production, and multiplayer suites.
+- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Commits `2e0a861`, `0b4d892`, and `1c6b9d8` were previously pushed to `main`; the current verified networking increment is recorded below after its commit.
 - No Tier 3 infrastructure file is changed in the current increments.
 
 ## First actions for the stationary agent
@@ -32,7 +32,7 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
    Playwright configurations start and reuse the appropriate Vite development or preview server. Run the three browser commands sequentially on this workstation; its artifact cleanup can race when suites run concurrently.
 3. Start the human-test app with `HEARTHFALL-HUMAN-TEST.bat` or `cmd /c "npm run dev"`, then open the Vite URL.
 4. Address the highest-value remaining work in this order:
-   - Multiplayer duplicate actions, prediction convergence, reconnects, and remote avatar lifecycle coverage.
+   - Browser coverage for dropped action responses, reconnects, and delayed old-host snapshots.
    - Add a browser test for a placed Watch Turret defeating the Mist Warden; immediate activation already has unit coverage.
    - Extend regrowth QA to verify host-authoritative replication and save/reload timing.
    - Verify Pixal3D generation when its required clip-vision weights are available; the TRELLIS.2 path is already generated and integrated.
@@ -42,7 +42,7 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 
 - The terminal wrapper on this Windows workstation has intermittently returned exit code 255, truncated output, or terminated background processes. Prefer bounded commands and capture output to files when necessary. PowerShell profiles may print an unrelated `conda` error; use `cmd.exe /d /s /c` for project commands.
 - GitHub CLI authentication works, but its OAuth token cannot update `.github/workflows/ci.yml` without `workflow` scope. SSH push authentication works through the repository-local `.git/hearthfall-github` key registered as `Hearthfall development agent`; do not print or commit private keys or tokens.
-- Two-context and three-context WebRTC tests pass, including late-peer promotion, original-host departure, and shared-state convergence. Duplicate actions, prediction convergence, reconnects, and avatar lifecycle still need dedicated browser QA.
+- Two-context and three-context WebRTC tests pass, including exact single-action deltas, remote avatar lifecycle, late-peer promotion, original-host departure, and shared-state convergence. Non-host actions are request-only and host-authoritative; dropped responses time out after five seconds and can be retried with the same action ID. Unit coverage includes duplicates, retries, stale results, host departure, and newest-snapshot handoff. Reconnects and delayed old-host snapshots still need dedicated browser QA.
 - The external Asset Forge bridge reported success for the Watch Turret without producing a project GLB. The game's verified native ComfyUI script in `scripts/generate_3d_assets.py` produced four GLB assets in `public/models/`; see `scripts/3D-ASSET-GENERATION.md`.
 - The current renderer is Three.js/WebGL with lazy Rapier physics. The framework's full WebGPU/ECS/Cloudflare vision remains future work.
 - Preserve existing tests. Do not weaken or delete a test to make CI pass.
@@ -60,7 +60,8 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 - `2e0a861`: Wayfarer Kit grants 25% walking/running speed in physics and fallback movement.
 - `0b4d892`: shard host handoff preserves authoritative shared state; deterministic and real three-browser regressions pass.
 - `1c6b9d8`: native TRELLIS.2 Watch Turret GLB, appended building/save ID, renderer integration, immediate combat activation, and persistence coverage.
-- Final production gzip: **2,138.19 kB / 2,138,188 bytes total** and **250.43 kB / 250,432 bytes initial renderer**, within the 3,500/600 kB budgets.
+- Current uncommitted increment: request-only host-authoritative actions, action IDs/retries/results, exact multiplayer browser assertions, and newest-snapshot host handoff. Verified with **57 Vitest tests**, **12 Playwright tests**, typecheck, and production build; commit and push are recorded after completion.
+- Final production gzip: **2,139.15 kB / 2,139,150 bytes total** and **251.39 kB / 251,393 bytes initial renderer**, within the 3,500/600 kB budgets.
 - Push with:
 
   ```text

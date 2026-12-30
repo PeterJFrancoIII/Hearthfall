@@ -1,7 +1,7 @@
 import { createInitialWorld, createResourceNodes, BOSS_POSITION } from '../packages/core-engine/src/world';
 import { gatherNode, placeStructure, craftItem, maintainNearbyStructure, regrowResources, snapPosition } from '../packages/core-engine/src/rules';
 import { applyNewerSnapshot } from '../packages/core-engine/src/network';
-import type { AuthoritativeSnapshot, WorldAction } from '../packages/core-engine/src/network';
+import type { AuthoritativeSnapshot, WorldAction, WorldActionResult } from '../packages/core-engine/src/network';
 
 import type { ItemId, PlaceInput, ResourceNode, WorldState } from '../packages/core-engine/src/types';
 import type { MovementPhysics } from '../packages/core-engine/src/physics';
@@ -166,14 +166,23 @@ export class GameStore {
       this.emit();
       return;
     }
-    if (this.connection.connected && this.connection.peerCount > 0) {
-      const action: WorldAction = { kind: 'gather', nodeId: node.id, x: this.world.player.x, z: this.world.player.z };
-      this.connection.sendAction(action);
-    }
+    const action: WorldAction = { kind: 'gather', nodeId: node.id, x: this.world.player.x, z: this.world.player.z };
+    if (!this.requestAction(action, 'Gather requested. Waiting for the shard host.')) return;
     const result = gatherNode(this.world, node);
     this.message = result.message;
     this.emit();
     void this.persist();
+  }
+
+  private requestAction(action: WorldAction, waitingMessage: string): boolean {
+    if (!this.connection.connected || this.connection.peerCount === 0 || this.connection.isHost) return true;
+    this.message = waitingMessage;
+    this.emit();
+    if (!this.connection.sendAction(action)) {
+      this.message = 'Shard host unavailable. Reopen the shard to retry this action.';
+      this.emit();
+    }
+    return false;
   }
 
   private syncMovementSpeeds(): void {
@@ -183,10 +192,8 @@ export class GameStore {
   }
 
   craft(itemId: ItemId): void {
-    if (this.connection.connected && this.connection.peerCount > 0) {
-      const action: WorldAction = { kind: 'craft', itemId, x: this.world.player.x, z: this.world.player.z };
-      this.connection.sendAction(action);
-    }
+    const action: WorldAction = { kind: 'craft', itemId, x: this.world.player.x, z: this.world.player.z };
+    if (!this.requestAction(action, 'Craft requested. Waiting for the shard host.')) return;
     const result = craftItem(this.world, itemId);
     this.message = result.message;
     if (result.ok && itemId === 'wayfarer') this.syncMovementSpeeds();
@@ -203,10 +210,8 @@ export class GameStore {
       typeId: this.selectedBuilding,
       ...snapPosition(this.world.player.x, this.world.player.z),
     };
-    if (this.connection.connected && this.connection.peerCount > 0) {
-      const action: WorldAction = { kind: 'place', typeId: input.typeId, x: input.x, z: input.z };
-      this.connection.sendAction(action);
-    }
+    const action: WorldAction = { kind: 'place', typeId: input.typeId, x: input.x, z: input.z };
+    if (!this.requestAction(action, 'Building requested. Waiting for the shard host.')) return;
     const result = placeStructure(this.world, input);
     this.message = result.message;
     if (result.ok) this.refreshEncounter();
@@ -215,10 +220,8 @@ export class GameStore {
   }
 
   maintain(): void {
-    if (this.connection.connected && this.connection.peerCount > 0) {
-      const action: WorldAction = { kind: 'maintain', x: this.world.player.x, z: this.world.player.z };
-      this.connection.sendAction(action);
-    }
+    const action: WorldAction = { kind: 'maintain', x: this.world.player.x, z: this.world.player.z };
+    if (!this.requestAction(action, 'Maintenance requested. Waiting for the shard host.')) return;
     const result = maintainNearbyStructure(this.world, this.world.player.x, this.world.player.z);
     this.message = result.message;
     if (result.ok) this.refreshEncounter();
@@ -227,9 +230,7 @@ export class GameStore {
   }
 
   attack(): void {
-    if (this.connection.connected && this.connection.peerCount > 0) {
-      this.connection.sendAction({ kind: 'attack', x: this.world.player.x, z: this.world.player.z });
-    }
+    if (!this.requestAction({ kind: 'attack', x: this.world.player.x, z: this.world.player.z }, 'Strike requested. Waiting for the shard host.')) return;
     const nearBoss = Math.hypot(this.world.player.x - BOSS_POSITION.x, this.world.player.z - BOSS_POSITION.z) < 5;
     if (!nearBoss) {
       this.message = 'The Mist Warden waits in the purple ruins to the west.';
@@ -242,9 +243,7 @@ export class GameStore {
   }
 
   parry(): void {
-    if (this.connection.connected && this.connection.peerCount > 0) {
-      this.connection.sendAction({ kind: 'parry', x: this.world.player.x, z: this.world.player.z });
-    }
+    if (!this.requestAction({ kind: 'parry', x: this.world.player.x, z: this.world.player.z }, 'Parry requested. Waiting for the shard host.')) return;
     const nearBoss = Math.hypot(this.world.player.x - BOSS_POSITION.x, this.world.player.z - BOSS_POSITION.z) < 5;
     if (!nearBoss) {
       this.message = 'Find the Mist Warden in the ruins to test your timing.';
@@ -391,9 +390,6 @@ export class GameStore {
       this.connection.onStatus = (status) => {
         this.connectedPeers = status.peerCount;
         if (!status.connected) this.remoteAvatars.clear();
-        this.message = status.connected
-          ? `${status.isHost ? 'Hosting' : 'Joined'} shard ${this.roomCode}. ${status.peerCount} peer(s) connected.`
-          : 'Shard disconnected. Your local world is saved.';
         if (status.connected && status.isHost && status.peerCount > 0) {
           this.connection.broadcastState(this.world);
         }
@@ -420,7 +416,16 @@ export class GameStore {
           this.remoteAvatars.set(message.peerId, position);
           this.emit();
         } else if (message.type === 'action' && message.payload && this.connection.isHost) {
-          this.applyRemoteAction(message.payload as WorldAction, message.peerId);
+          const action = message.payload as WorldAction;
+          const result = this.applyRemoteAction(action, message.peerId);
+          if (action.actionId) {
+            this.connection.sendActionResult(action.actionId, result.ok, result.message, message.peerId);
+          }
+          this.connection.broadcastState(this.world);
+        } else if (message.type === 'action-result' && message.payload) {
+          const result = message.payload as WorldActionResult;
+          this.message = result.message;
+          this.emit();
         }
       });
       this.peerId = this.connection.peerId;
@@ -433,35 +438,47 @@ export class GameStore {
     }
   }
 
-  private applyRemoteAction(action: WorldAction, actorId: string): void {
+  private applyRemoteAction(action: WorldAction, actorId: string): WorldActionResult {
     const actorPosition = this.remoteAvatars.get(actorId) ?? { x: action.x, z: action.z };
+    let result: WorldActionResult = { actionId: action.actionId ?? '', ok: false, message: 'Action could not be applied.' };
     if (action.kind === 'gather' && action.nodeId) {
       const node = this.nodes.find((candidate) => candidate.id === action.nodeId);
       if (node && Math.hypot(node.x - actorPosition.x, node.z - actorPosition.z) <= 3) {
-        const result = gatherNode(this.world, node);
+        result = { ...gatherNode(this.world, node), actionId: action.actionId ?? '' };
         this.message = result.message;
+      } else {
+        result.message = 'Move closer to the requested resource node.';
       }
     } else if (action.kind === 'craft' && action.itemId) {
-      const result = craftItem(this.world, action.itemId);
+      result = { ...craftItem(this.world, action.itemId), actionId: action.actionId ?? '' };
       this.message = result.message;
       if (result.ok && action.itemId === 'wayfarer') this.syncMovementSpeeds();
     } else if (action.kind === 'place' && action.typeId) {
       if (Math.hypot(action.x - actorPosition.x, action.z - actorPosition.z) <= 3) {
-        const result = placeStructure(this.world, { typeId: action.typeId, x: action.x, z: action.z, rotation: action.rotation }, actorId);
+        result = { ...placeStructure(this.world, { typeId: action.typeId, x: action.x, z: action.z, rotation: action.rotation }, actorId), actionId: action.actionId ?? '' };
         this.message = result.message;
+      } else {
+        result.message = 'Move closer to the requested building position.';
       }
     } else if (action.kind === 'maintain') {
-      const result = maintainNearbyStructure(this.world, actorPosition.x, actorPosition.z);
+      result = { ...maintainNearbyStructure(this.world, actorPosition.x, actorPosition.z), actionId: action.actionId ?? '' };
       this.message = result.message;
     } else if (action.kind === 'attack' || action.kind === 'parry') {
       const nearBoss = Math.hypot(actorPosition.x - BOSS_POSITION.x, actorPosition.z - BOSS_POSITION.z) < 5;
-      const events = action.kind === 'attack' ? this.encounter.attack(nearBoss) : nearBoss ? this.encounter.parry() : [];
-      for (const event of events) this.handleCombatEvent(event);
+      if (!nearBoss) {
+        result.message = 'Move near the Mist Warden to use this action.';
+      } else {
+        const events = action.kind === 'attack' ? this.encounter.attack(true) : this.encounter.parry();
+        for (const event of events) this.handleCombatEvent(event);
+        result.ok = events.some((event) => event === 'hit' || event === 'parry' || event === 'defeated');
+        result.message = this.message;
+      }
     }
     this.refreshEncounter();
     this.encounter.playerHealth = this.world.player.health;
     this.emit();
     void this.persist();
+    return result;
   }
 
   dispose(): void {

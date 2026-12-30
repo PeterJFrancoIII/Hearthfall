@@ -27,9 +27,19 @@ test('two browser contexts connect to a real WebRTC shard', async ({ browser }) 
     if (!node) throw new Error('No resource node available for multiplayer gathering.');
     await first.evaluate((target) => window.__hearthfallDebug?.moveTo(target), node);
     await first.waitForTimeout(500);
-    const before = await second.evaluate(() => window.__hearthfallDebug?.snapshot().inventory.wood);
+    const before = await second.evaluate((nodeId) => {
+      const snapshot = window.__hearthfallDebug?.snapshot();
+      return { wood: snapshot?.inventory.wood, gathered: snapshot?.gathered[nodeId] ?? 0 };
+    }, node.id);
+    if (before.wood === undefined) throw new Error('Missing initial wood inventory.');
+    const expected = { wood: before.wood + 1, gathered: before.gathered + 1 };
     await first.locator('[data-action="gather"]').click();
-    await expect.poll(() => second.evaluate(() => window.__hearthfallDebug?.snapshot().inventory.wood)).not.toBe(before);
+    const readGather = (page: typeof first) => page.evaluate((nodeId) => {
+      const snapshot = window.__hearthfallDebug?.snapshot();
+      return { wood: snapshot?.inventory.wood, gathered: snapshot?.gathered[nodeId] };
+    }, node.id);
+    await expect.poll(() => readGather(first)).toEqual(expected);
+    await expect.poll(() => readGather(second)).toEqual(expected);
     await expect.poll(() => first.evaluate(() => window.__hearthfallDebug?.remoteAvatarCount())).toBe(1);
 
     await second.locator('#shard-button').click();
@@ -77,15 +87,18 @@ test('three browser contexts converge through host promotion and departure', asy
     if (!node) throw new Error('No wood resource node available for multiplayer gathering.');
     await gatherer.evaluate((target) => window.__hearthfallDebug?.moveTo(target), node);
     await gatherer.waitForTimeout(500);
-    const before = await host.evaluate(() => window.__hearthfallDebug?.snapshot().inventory.wood);
+    const before = await host.evaluate((nodeId) => {
+      const snapshot = window.__hearthfallDebug?.snapshot();
+      return { wood: snapshot?.inventory.wood, gathered: snapshot?.gathered[nodeId] ?? 0 };
+    }, node.id);
+    if (before.wood === undefined) throw new Error('Missing initial wood inventory.');
+    const expected = { wood: before.wood + 1, gathered: before.gathered + 1 };
     await gatherer.locator('[data-action="gather"]').click();
-    await expect.poll(() => host.evaluate(() => window.__hearthfallDebug?.snapshot().inventory.wood)).not.toBe(before);
-    const converged = await host.evaluate(() => window.__hearthfallDebug?.snapshot());
     for (const [index, page] of pages.entries()) {
       await expect.poll(() => page.evaluate((nodeId) => {
         const snapshot = window.__hearthfallDebug?.snapshot();
         return { wood: snapshot?.inventory.wood, gathered: snapshot?.gathered[nodeId] };
-      }, node.id), `peer ${index}`).toEqual({ wood: converged.inventory.wood, gathered: converged.gathered[node.id] });
+      }, node.id), `peer ${index}`).toEqual(expected);
     }
 
     await host.locator('#shard-button').click();

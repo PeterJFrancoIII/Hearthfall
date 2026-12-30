@@ -13,6 +13,7 @@ import {
 import type { AuthoritativeSnapshot, PeerMessage, WorldAction } from '../packages/core-engine/src/network';
 import { createInitialWorld, createResourceNodes } from '../packages/core-engine/src/world';
 import { gatherNode } from '../packages/core-engine/src/rules';
+import { GameStore } from '../src/game-store';
 
 vi.mock('trystero', () => ({ joinRoom: vi.fn() }));
 
@@ -24,6 +25,7 @@ class MockRoom {
 
   readonly ready = Promise.resolve();
   readonly sent: SentMessage[] = [];
+  readonly dropFor = new Set<string>();
   readonly peers: Record<string, { peerId: string }> = {};
   world = createInitialWorld();
   revision = 0;
@@ -45,7 +47,7 @@ class MockRoom {
         const targets = target ? [target] : [...MockRoom.rooms].map((room) => room.selfId);
         for (const peerId of targets) {
           for (const room of MockRoom.rooms) {
-            if (room !== this && room.selfId === peerId) room.receive(message, this.selfId);
+            if (room !== this && room.selfId === peerId && !this.dropFor.has(peerId)) room.receive(message, this.selfId);
           }
         }
       },
@@ -81,15 +83,18 @@ class MockRoom {
   }
 
   receive(message: PeerMessage, peerId: string): void {
+
     this.messageHandler?.(message, { peerId });
   }
 
   join(peerId: string): void {
+
     this.peers[peerId] = { peerId };
     this.joinHandler?.({ peerId, userId: peerId, roles: [] });
   }
 
   leavePeer(peerId: string): void {
+
     delete this.peers[peerId];
     this.leaveHandler?.({ peerId, userId: peerId });
   }
@@ -134,6 +139,26 @@ async function connect(selfId: string, existing: Array<{ room: MockRoom }> = [])
   await Promise.resolve();
   await Promise.resolve();
   return { connection, room, messages };
+}
+
+async function connectGame(selfId: string, existing: Array<{ store: GameStore; room: MockRoom }> = []): Promise<{ store: GameStore; room: MockRoom }> {
+  const store = new GameStore();
+  vi.spyOn(store, 'persist').mockImplementation(async () => undefined);
+  store.peerId = selfId;
+  const room = new MockRoom(selfId);
+  for (const peer of existing) {
+    room.peers[peer.room.selfId] = { peerId: peer.room.selfId };
+    peer.room.peers[room.selfId] = { peerId: room.selfId };
+  }
+  vi.mocked(joinRoom).mockReturnValueOnce(room as unknown as Room);
+  await store.hostOrJoin('ROOM');
+  for (const peer of existing) {
+    room.join(peer.room.selfId);
+    peer.room.join(room.selfId);
+  }
+  await Promise.resolve();
+  await Promise.resolve();
+  return { store, room };
 }
 
 function stateMessage(peerId: string, revision: number, wood: number): PeerMessage {
@@ -396,6 +421,165 @@ describe('authoritative shard networking', () => {
       const { inventory, structures, vault, boss, gathered, resourceRegrowth } = peer.room.world;
       expect({ inventory, structures, vault, boss, gathered, resourceRegrowth }).toEqual(expected);
       expect(inventory.wood).toBe(9);
+    }
+  });
+
+  it('applies a duplicate non-host gather exactly once through the real store', async () => {
+    const peers: Array<{ store: GameStore; room: MockRoom }> = [];
+    try {
+      const host = await connectGame('peer-a');
+      peers.push(host);
+      const guest = await connectGame('peer-b', [host]);
+      peers.push(guest);
+      expect(host.store.connection.isHost).toBe(true);
+      expect(guest.store.connection.isHost).toBe(false);
+      const node = guest.store.nodes.find((candidate) => candidate.kind === 'wood');
+      if (!node) throw new Error('Missing wood node.');
+      guest.store.world.player.x = node.x;
+      guest.store.world.player.z = node.z;
+      guest.store.gather();
+      const sent = guest.room.sent.find((entry) => entry.message.type === 'action');
+      if (!sent) throw new Error('The gather action was not sent.');
+      expect(host.store.world.inventory.wood).toBe(9);
+      expect(host.store.world.gathered[node.id]).toBe(1);
+      host.room.receive(sent.message, 'peer-b');
+      expect(host.store.world.inventory.wood).toBe(9);
+      expect(host.store.world.gathered[node.id]).toBe(1);
+      expect(guest.store.world.inventory.wood).toBe(9);
+      expect(guest.store.world.gathered[node.id]).toBe(1);
+    } finally {
+      for (const peer of peers) peer.store.dispose();
+    }
+  });
+
+  it('applies a duplicate non-host craft exactly once and returns its result', async () => {
+    const peers: Array<{ store: GameStore; room: MockRoom }> = [];
+    try {
+      const host = await connectGame('peer-a');
+      peers.push(host);
+      const guest = await connectGame('peer-b', [host]);
+      peers.push(guest);
+      guest.store.world.inventory = { wood: 8, stone: 5, shard: 2, items: {} };
+      guest.store.craft('axe');
+      const sent = guest.room.sent.find((entry) => entry.message.type === 'action');
+      if (!sent) throw new Error('The craft action was not sent.');
+      expect(host.store.world.inventory.items.axe).toBe(1);
+      expect(host.store.world.inventory.wood).toBe(4);
+      await Promise.resolve();
+
+      expect(guest.store.message).toBe('Timber Axe crafted.');
+      host.room.receive(sent.message, 'peer-b');
+      expect(host.store.world.inventory.items.axe).toBe(1);
+      expect(host.store.world.inventory.wood).toBe(4);
+      expect(guest.store.world.inventory.items.axe).toBe(1);
+      expect(guest.store.world.inventory.wood).toBe(4);
+    } finally {
+      for (const peer of peers) peer.store.dispose();
+    }
+  });
+
+  it('places one non-host wall with identical convergent state', async () => {
+    const peers: Array<{ store: GameStore; room: MockRoom }> = [];
+    try {
+      const host = await connectGame('peer-a');
+      peers.push(host);
+      const guest = await connectGame('peer-b', [host]);
+      peers.push(guest);
+      guest.store.world.inventory = { wood: 8, stone: 5, shard: 2, items: {} };
+      guest.store.world.player.x = 4;
+      guest.store.world.player.z = 6;
+      guest.store.selectedBuilding = 'wall';
+      guest.store.place();
+      const sent = guest.room.sent.find((entry) => entry.message.type === 'action');
+      if (!sent) throw new Error('The placement action was not sent.');
+      host.room.receive(sent.message, 'peer-b');
+      const expected = {
+        structures: host.store.world.structures,
+        inventory: host.store.world.inventory,
+      };
+      expect(host.store.world.structures).toHaveLength(2);
+      expect(host.store.world.inventory.wood).toBe(5);
+      for (const peer of [host, guest]) {
+        expect(peer.store.world.structures).toEqual(expected.structures);
+        expect(peer.store.world.inventory).toEqual(expected.inventory);
+      }
+      expect(guest.store.world.structures[1]?.ownerHash).toBe('peer-b');
+    } finally {
+      for (const peer of peers) peer.store.dispose();
+    }
+  });
+
+  it('rejects an unacknowledged action when the host departs', async () => {
+    const peers: Array<{ store: GameStore; room: MockRoom }> = [];
+    try {
+      const host = await connectGame('peer-a');
+      peers.push(host);
+      const guest = await connectGame('peer-b', [host]);
+      peers.push(guest);
+      host.room.dropFor.add('peer-b');
+      guest.store.world.player.x = guest.store.nodes.find((node) => node.kind === 'wood')?.x ?? 0;
+      guest.store.world.player.z = guest.store.nodes.find((node) => node.kind === 'wood')?.z ?? 0;
+      guest.store.gather();
+      expect(guest.store.world.inventory.wood).toBe(8);
+      await host.store.connection.leave();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(guest.store.message).toBe('Shard host changed. Action rejected; retry.');
+      expect(guest.store.world.inventory.wood).toBe(8);
+    } finally {
+      for (const peer of peers) peer.store.dispose();
+    }
+  });
+
+  it('rejects a dropped action and ignores an earlier result after a same-id retry', async () => {
+    vi.useFakeTimers();
+    try {
+      const first = await connect('peer-a');
+      const second = await connect('peer-b', [first]);
+      const action: WorldAction = { actionId: 'shared-action', kind: 'gather', nodeId: 'node', x: 0, z: 0 };
+      second.connection.sendAction(action);
+      vi.advanceTimersByTime(5_000);
+      expect(second.messages.at(-1)).toMatchObject({ type: 'action-result', payload: { actionId: 'shared-action', ok: false, message: 'Shard host did not respond. Action rejected; retry.' } });
+
+      second.connection.sendAction(action);
+      const retry = second.room.sent.findLast((entry) => entry.message.type === 'action');
+      expect(retry?.message.payload).toMatchObject({ actionId: 'shared-action' });
+      second.room.receive({
+        type: 'action-result', peerId: 'peer-a', tick: 1,
+        payload: { actionId: 'shared-action', attempt: 1, ok: false, message: 'Earlier attempt failed.' },
+      }, 'peer-a');
+      expect(second.messages.at(-1)?.payload).toMatchObject({ message: 'Shard host did not respond. Action rejected; retry.' });
+
+      second.room.receive({
+        type: 'action-result', peerId: 'peer-a', tick: 2,
+        payload: { actionId: 'shared-action', attempt: 2, ok: true, message: 'Gathered.' },
+      }, 'peer-a');
+      expect(second.messages.at(-1)?.payload).toMatchObject({ ok: true, message: 'Gathered.' });
+      vi.advanceTimersByTime(5_000);
+      expect(second.messages.filter((message) => message.type === 'action-result')).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('publishes the newest accepted snapshot when host changes precede the next broadcast', async () => {
+    const peers: Array<{ store: GameStore; room: MockRoom }> = [];
+    try {
+      const host = await connectGame('peer-a');
+      peers.push(host);
+      const guest = await connectGame('peer-b', [host]);
+      peers.push(guest);
+      host.store.world.inventory.wood = 40;
+      host.store.connection.broadcastState(host.store.world);
+      guest.store.world.player.x = 12;
+      guest.store.world.player.z = 8;
+      await host.store.connection.leave();
+      expect(guest.store.connection.isHost).toBe(true);
+      expect(guest.store.world.inventory.wood).toBe(40);
+      expect(guest.store.world.player).toMatchObject({ x: 12, z: 8 });
+    } finally {
+      for (const peer of peers) peer.store.dispose();
     }
   });
 

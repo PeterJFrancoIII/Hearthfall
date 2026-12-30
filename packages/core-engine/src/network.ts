@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { BuildingType, ItemId, WorldState } from './types';
 
 export interface PeerMessage {
-  type: 'state' | 'position' | 'action' | 'hello' | 'welcome' | 'host';
+  type: 'state' | 'position' | 'action' | 'action-result' | 'hello' | 'welcome' | 'host';
   peerId: string;
   tick: number;
   payload?: unknown;
@@ -16,6 +16,7 @@ export interface AvatarPosition {
 }
 
 export interface WorldAction {
+  actionId?: string;
   kind: 'gather' | 'craft' | 'place' | 'maintain' | 'attack' | 'parry';
   nodeId?: string;
   itemId?: ItemId;
@@ -23,6 +24,12 @@ export interface WorldAction {
   x: number;
   z: number;
   rotation?: number;
+}
+
+export interface WorldActionResult {
+  actionId: string;
+  ok: boolean;
+  message: string;
 }
 
 export type AuthoritativeSnapshot = Pick<WorldState, 'inventory' | 'structures' | 'vault' | 'boss' | 'gathered' | 'resourceRegrowth'> & {
@@ -84,7 +91,10 @@ const presenceSchema = z.object({
   peers: z.array(z.string().min(1)).max(8),
 });
 const positionSchema = z.object({ x: coordinate, z: coordinate });
+const actionAttemptTimeoutMs = 5_000;
 const actionSchema = z.object({
+  actionId: z.string().min(1).max(128).optional(),
+  attempt: z.number().int().positive().optional(),
   kind: z.enum(['gather', 'craft', 'place', 'maintain', 'attack', 'parry']),
   nodeId: z.string().min(1).optional(),
   itemId: z.enum(itemIds).optional(),
@@ -93,8 +103,14 @@ const actionSchema = z.object({
   z: coordinate,
   rotation: z.number().int().min(0).max(3).optional(),
 });
+const actionResultSchema = z.object({
+  actionId: z.string().min(1).max(128),
+  attempt: z.number().int().positive().optional(),
+  ok: z.boolean(),
+  message: z.string().max(240),
+});
 const envelopeSchema = z.object({
-  type: z.enum(['state', 'position', 'action', 'hello', 'welcome', 'host']),
+  type: z.enum(['state', 'position', 'action', 'action-result', 'hello', 'welcome', 'host']),
   peerId: z.string().min(1),
   tick: z.number().finite().nonnegative(),
   payload: z.any().optional(),
@@ -128,6 +144,7 @@ export function decodePeerMessage(data: unknown, senderId: string): PeerMessage 
     if (envelope.data.type === 'state') schema = snapshotSchema;
     else if (envelope.data.type === 'position') schema = positionSchema;
     else if (envelope.data.type === 'action') schema = actionSchema;
+    else if (envelope.data.type === 'action-result') schema = actionResultSchema;
     else schema = presenceSchema;
     const result = schema.safeParse(envelope.data.payload);
     if (!result.success) return null;
@@ -228,6 +245,12 @@ export class ShardConnection {
   private awaitingHostState = false;
   private handoffHostId = '';
   private pendingMessages: PeerMessage[] = [];
+  private readonly appliedActions = new Set<string>();
+  private readonly actionResults = new Map<string, WorldActionResult>();
+  private readonly pendingActions = new Map<string, string>();
+  private readonly actionAttempts = new Map<string, { hostId: string; attempt: number; timer: ReturnType<typeof setTimeout> }>();
+  private readonly actionAttemptCounts = new Map<string, number>();
+  private readonly incomingActionAttempts = new Map<string, number>();
 
   peerId = '';
   connected = false;
@@ -307,9 +330,11 @@ export class ShardConnection {
     });
     room.onError((error) => {
       if (this.room !== room) return;
+      const hostId = this.hostId;
       this.connected = false;
-      console.error('Shard connection error:', error.message);
       this.emitStatus();
+      this.rejectPendingActions(hostId, 'Shard connection lost. Action rejected; retry.');
+      console.error('Shard connection error:', error.message);
     });
     try {
       await room.ready;
@@ -344,6 +369,7 @@ export class ShardConnection {
   }
 
   private receive(message: PeerMessage): void {
+
     if (message.peerId === this.peerId || this.departedPeers.has(message.peerId)) return;
     const previousHost = this.hostId;
     const wasAwaitingHostState = this.awaitingHostState;
@@ -380,7 +406,34 @@ export class ShardConnection {
           deliveredMessage = { ...message, payload: normalized };
         }
       }
-    } else if (message.type !== 'position' && message.type !== 'action') {
+    } else if (message.type === 'action') {
+      const result = actionSchema.safeParse(message.payload);
+      if (!result.success || !this.isHost) return;
+      if (result.data.actionId) {
+        const key = `${message.peerId}:${result.data.actionId}`;
+        if (this.appliedActions.has(key)) {
+          const cached = this.actionResults.get(key);
+          if (cached) {
+            this.incomingActionAttempts.set(key, result.data.attempt ?? 0);
+            this.sendActionResult(cached.actionId, cached.ok, cached.message, message.peerId);
+          }
+          return;
+        }
+        this.appliedActions.add(key);
+        this.incomingActionAttempts.set(key, result.data.attempt ?? 0);
+        this.lastSnapshot = undefined;
+        this.authoritativeHostId = this.peerId;
+      }
+    } else if (message.type === 'action-result') {
+      const result = actionResultSchema.safeParse(message.payload);
+      if (!result.success) return;
+      const attempt = this.actionAttempts.get(result.data.actionId);
+      if (!attempt || message.peerId !== this.pendingActions.get(result.data.actionId)) return;
+      if (result.data.attempt !== undefined && result.data.attempt !== attempt.attempt) return;
+      this.pendingActions.delete(result.data.actionId);
+      clearTimeout(attempt.timer);
+      this.actionAttempts.delete(result.data.actionId);
+    } else if (message.type !== 'position') {
       const result = presenceSchema.safeParse(message.payload);
       if (!result.success) return;
       this.syncPeers([...result.data.peers, message.peerId, ...this.election.peerIds]);
@@ -425,7 +478,6 @@ export class ShardConnection {
     if (previousHost === this.hostId || !this.connected) return;
     const cachedSnapshot = this.lastSnapshot;
     const hasCachedAuthority = cachedSnapshot && this.authoritativeHostId && this.authoritativeHostId !== this.peerId;
-    if (this.authoritativeHostId !== previousHost) this.lastSnapshot = undefined;
     this.lastStateSender = '';
     this.lastStateRevision = -1;
     const announcement: PeerMessage = {
@@ -459,6 +511,9 @@ export class ShardConnection {
       this.sendHello();
     }
     this.emitStatus();
+    if (previousHost && previousHost !== this.hostId) {
+      this.rejectPendingActions(previousHost, 'Shard host changed. Action rejected; retry.');
+    }
   }
 
   private sendLatestState(target: string, formerHost = false): void {
@@ -489,9 +544,22 @@ export class ShardConnection {
     }, target);
   }
 
-  send(message: PeerMessage, target?: string): void {
-    if (!this.action) return;
-    void this.action.send(message as unknown as DataPayload, target ? { target } : undefined);
+  send(message: PeerMessage, target?: string): boolean {
+    if (!this.action) return false;
+    const recipient = target ?? this.hostId;
+    try {
+      const sent = this.action.send(message as unknown as DataPayload, target ? { target } : undefined);
+      void Promise.resolve(sent).catch(() => {
+        if (message.type !== 'action') return;
+        const result = actionSchema.safeParse(message.payload);
+        if (result.success && result.data.actionId) {
+          this.rejectAction(result.data.actionId, recipient, 'Shard host unavailable. Action rejected; retry.', result.data.attempt ?? 0);
+        }
+      });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   broadcastPosition(position: AvatarPosition): void {
@@ -509,9 +577,14 @@ export class ShardConnection {
     if (!this.isHost) return;
     if (this.awaitingHostState) {
       if (this.handoffHostId && !this.departedPeers.has(this.handoffHostId) && this.election.peerIds.includes(this.handoffHostId)) return;
+      const snapshot = this.lastSnapshot && this.authoritativeHostId !== this.peerId ? this.lastSnapshot : undefined;
       this.awaitingHostState = false;
       this.handoffHostId = '';
       this.authoritativeHostId = this.peerId;
+      if (snapshot) {
+        this.broadcastSnapshot(snapshot, target);
+        return;
+      }
     }
     this.authoritativeHostId = this.peerId;
     if (this.peerCount === 0 && !target) return;
@@ -544,10 +617,67 @@ export class ShardConnection {
     }
   }
 
-  sendAction(action: WorldAction): void {
-    if (this.connected && this.peerCount > 0 && this.hostId && this.peerId !== this.hostId) {
-      this.send({ type: 'action', peerId: this.peerId, tick: Date.now(), payload: action }, this.hostId);
+  sendAction(action: WorldAction): boolean {
+    if (!this.connected || this.peerCount === 0 || !this.hostId) return false;
+    if (this.peerId === this.hostId) return true;
+    const hostId = this.hostId;
+    const actionId = action.actionId ?? createPeerId();
+    const attempt = (this.actionAttemptCounts.get(actionId) ?? 0) + 1;
+    this.actionAttemptCounts.set(actionId, attempt);
+    const payload = { ...action, actionId, attempt };
+    const previous = this.actionAttempts.get(actionId);
+    if (previous) clearTimeout(previous.timer);
+    this.pendingActions.set(actionId, hostId);
+    const timer = setTimeout(() => {
+      const current = this.actionAttempts.get(actionId);
+      if (current?.attempt !== attempt || current.hostId !== hostId) return;
+      this.rejectAction(actionId, hostId, 'Shard host did not respond. Action rejected; retry.', attempt);
+    }, actionAttemptTimeoutMs);
+    this.actionAttempts.set(actionId, { hostId, attempt, timer });
+    if (!this.send({ type: 'action', peerId: this.peerId, tick: Date.now(), payload }, hostId)) {
+      clearTimeout(timer);
+      this.pendingActions.delete(actionId);
+      this.actionAttempts.delete(actionId);
+      return false;
     }
+    return true;
+  }
+
+  private rejectAction(actionId: string, hostId: string, message: string, attempt?: number): void {
+    const pending = this.actionAttempts.get(actionId);
+    if (this.pendingActions.get(actionId) !== hostId || (attempt !== undefined && pending?.attempt !== attempt)) return;
+    this.pendingActions.delete(actionId);
+    if (pending) {
+      clearTimeout(pending.timer);
+      this.actionAttempts.delete(actionId);
+    }
+    const result: PeerMessage = {
+      type: 'action-result',
+      peerId: hostId,
+      tick: Date.now(),
+      payload: { actionId, ok: false, message, ...(pending ? { attempt: pending.attempt } : {}) },
+    };
+    for (const handler of this.handlers) handler(result);
+  }
+
+  private rejectPendingActions(hostId: string, message: string): void {
+    for (const [actionId, target] of [...this.pendingActions]) {
+      if (target === hostId) this.rejectAction(actionId, hostId, message);
+    }
+  }
+
+  sendActionResult(actionId: string, ok: boolean, message: string, target: string): void {
+    if (!this.isHost || !actionId) return;
+    const key = `${target}:${actionId}`;
+    const attempt = this.incomingActionAttempts.get(key) ?? 0;
+    this.incomingActionAttempts.delete(key);
+    this.actionResults.set(key, { actionId, ok, message });
+    this.send({
+      type: 'action-result',
+      peerId: this.peerId,
+      tick: Date.now(),
+      payload: { actionId, ok, message, ...(attempt ? { attempt } : {}) },
+    }, target);
   }
 
   private emitStatus(): void {
@@ -579,6 +709,13 @@ export class ShardConnection {
     this.lastStateSender = '';
     this.lastStateRevision = -1;
     this.revision = 0;
+    this.appliedActions.clear();
+    this.actionResults.clear();
+    this.pendingActions.clear();
+    for (const attempt of this.actionAttempts.values()) clearTimeout(attempt.timer);
+    this.actionAttempts.clear();
+    this.actionAttemptCounts.clear();
+    this.incomingActionAttempts.clear();
     if (room) void room.leave();
     this.emitStatus();
   }
