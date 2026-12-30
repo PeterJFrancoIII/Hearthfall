@@ -34,6 +34,9 @@ declare global {
         telegraphRemaining: number;
       };
       remoteAvatarCount: () => number;
+      peerId: () => string;
+      hostId: () => string;
+      isHost: () => boolean;
       moveTo: (position: { x: number; z: number }) => void;
       modelBounds: () => Readonly<Record<string, readonly number[] | undefined>>;
       advancePlaytime: (seconds: number) => void;
@@ -51,6 +54,9 @@ if (new URLSearchParams(window.location.search).has('debug')) {
     resourceNodes: () => game.nodes.map((node) => ({ ...node })),
     combat: () => ({ phase: game.encounter.phase, telegraphRemaining: game.encounter.telegraphRemaining }),
     remoteAvatarCount: () => game.remoteAvatars.size,
+    peerId: () => game.connection.peerId,
+    hostId: () => game.connection.hostId,
+    isHost: () => game.connection.isHost,
     moveTo: (position) => {
       game.world.player.x = position.x;
       game.world.player.z = position.z;

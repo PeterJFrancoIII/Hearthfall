@@ -40,3 +40,76 @@ test('two browser contexts connect to a real WebRTC shard', async ({ browser }) 
     await secondContext.close();
   }
 });
+
+test('three browser contexts converge through host promotion and departure', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const contexts = await Promise.all([browser.newContext(), browser.newContext(), browser.newContext()]);
+  const pages = await Promise.all(contexts.map((context) => context.newPage()));
+  const room = `QA${Date.now().toString().slice(-8)}`;
+  try {
+    for (const page of pages) {
+      await page.goto(baseUrl.href);
+      await expect(page.locator('body')).toHaveClass(/\bready\b/);
+      await page.locator('#room-code').fill(room);
+    }
+    for (const page of pages) {
+      await page.locator('#shard-button').click();
+      await expect(page.locator('#shard-button')).toHaveText('LEAVE', { timeout: 60_000 });
+    }
+    for (const page of pages) {
+      await expect(page.locator('#peer-status')).toContainText('3/8', { timeout: 60_000 });
+    }
+    await expect.poll(async () => new Set(await Promise.all(
+      pages.map((page) => page.evaluate(() => window.__hearthfallDebug?.hostId())),
+    )).size).toBe(1);
+    await expect.poll(async () => (await Promise.all(
+      pages.map((page) => page.evaluate(() => window.__hearthfallDebug?.isHost())),
+    )).filter(Boolean).length).toBe(1);
+    const hostIndex = await Promise.all(pages.map((page) => page.evaluate(() => window.__hearthfallDebug?.isHost())))
+      .then((values) => values.findIndex(Boolean));
+    expect(hostIndex).toBeGreaterThanOrEqual(0);
+    const host = pages[hostIndex];
+    if (!host) throw new Error('No elected host available for gathering.');
+
+    const gatherer = pages.find((_, index) => index !== hostIndex);
+    if (!gatherer) throw new Error('No non-host browser context available for gathering.');
+    const node = await gatherer.evaluate(() => window.__hearthfallDebug?.resourceNodes().find((candidate) => candidate.kind === 'wood'));
+    if (!node) throw new Error('No wood resource node available for multiplayer gathering.');
+    await gatherer.evaluate((target) => window.__hearthfallDebug?.moveTo(target), node);
+    await gatherer.waitForTimeout(500);
+    const before = await host.evaluate(() => window.__hearthfallDebug?.snapshot().inventory.wood);
+    await gatherer.locator('[data-action="gather"]').click();
+    await expect.poll(() => host.evaluate(() => window.__hearthfallDebug?.snapshot().inventory.wood)).not.toBe(before);
+    const converged = await host.evaluate(() => window.__hearthfallDebug?.snapshot());
+    for (const [index, page] of pages.entries()) {
+      await expect.poll(() => page.evaluate((nodeId) => {
+        const snapshot = window.__hearthfallDebug?.snapshot();
+        return { wood: snapshot?.inventory.wood, gathered: snapshot?.gathered[nodeId] };
+      }, node.id), `peer ${index}`).toEqual({ wood: converged.inventory.wood, gathered: converged.gathered[node.id] });
+    }
+
+    await host.locator('#shard-button').click();
+    const remaining = pages.filter((_, index) => index !== hostIndex);
+    for (const page of remaining) {
+      await expect(page.locator('#peer-status')).toContainText('2/8', { timeout: 60_000 });
+    }
+    await expect.poll(async () => new Set(await Promise.all(
+      remaining.map((page) => page.evaluate(() => window.__hearthfallDebug?.hostId())),
+    )).size).toBe(1);
+    await expect.poll(async () => (await Promise.all(
+      remaining.map((page) => page.evaluate(() => window.__hearthfallDebug?.isHost())),
+    )).filter(Boolean).length).toBe(1);
+    const [firstRemaining, secondRemaining] = remaining;
+    if (!firstRemaining || !secondRemaining) throw new Error('Missing remaining browser contexts.');
+    const sharedState = await firstRemaining.evaluate(() => {
+      const snapshot = window.__hearthfallDebug?.snapshot();
+      return { wood: snapshot?.inventory.wood, gathered: snapshot?.gathered };
+    });
+    await expect.poll(() => secondRemaining.evaluate(() => {
+      const snapshot = window.__hearthfallDebug?.snapshot();
+      return { wood: snapshot?.inventory.wood, gathered: snapshot?.gathered };
+    })).toEqual(sharedState);
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
+  }
+});

@@ -224,6 +224,10 @@ export class ShardConnection {
   private lastStateRevision = -1;
   private lastWorld: WorldState | undefined;
   private lastSnapshot: AuthoritativeSnapshot | undefined;
+  private authoritativeHostId = '';
+  private awaitingHostState = false;
+  private handoffHostId = '';
+  private pendingMessages: PeerMessage[] = [];
 
   peerId = '';
   connected = false;
@@ -274,7 +278,9 @@ export class ShardConnection {
     this.action.onMessage((data, context) => {
       if (this.room !== room) return;
       const message = decodePeerMessage(data, context.peerId);
-      if (message) this.receive(message);
+      if (!message) return;
+      if (this.connected) this.receive(message);
+      else this.pendingMessages.push(message);
     });
     room.onPeerJoin(({ peerId: joinedPeerId }) => {
       if (this.room !== room) return;
@@ -310,13 +316,27 @@ export class ShardConnection {
       const self = await room.getSelf();
       if (this.room !== room) return;
       const previousHost = this.hostId;
+      let establishedHostId = '';
+      try {
+        establishedHostId = selectHost(Object.keys(room.getPeers()));
+      } catch {
+        establishedHostId = '';
+      }
       this.peerId = self.peerId;
       this.election = new HostElection(self.peerId);
       this.connected = true;
       this.syncPeers();
+      if (this.isHost && establishedHostId && establishedHostId !== this.peerId) {
+        this.authoritativeHostId = establishedHostId;
+        this.handoffHostId = establishedHostId;
+        this.awaitingHostState = true;
+      }
       this.sendHello();
       this.handleHostChange(previousHost);
       this.emitStatus();
+      const pendingMessages = this.pendingMessages;
+      this.pendingMessages = [];
+      for (const message of pendingMessages) this.receive(message);
     } catch (error) {
       if (this.room === room) this.leave();
       throw error;
@@ -326,6 +346,8 @@ export class ShardConnection {
   private receive(message: PeerMessage): void {
     if (message.peerId === this.peerId || this.departedPeers.has(message.peerId)) return;
     const previousHost = this.hostId;
+    const wasAwaitingHostState = this.awaitingHostState;
+    const handoffHostId = this.handoffHostId;
     if (message.type !== 'position' && message.type !== 'action') {
       this.election.observe([message.peerId]);
     }
@@ -337,7 +359,9 @@ export class ShardConnection {
         accepted = false;
       } else {
         const snapshot = result.data;
-        if (message.peerId !== this.hostId) {
+        const isHandoffState = this.isHost && wasAwaitingHostState
+          && message.peerId !== this.peerId && (!handoffHostId || message.peerId === handoffHostId);
+        if (message.peerId !== this.hostId && !isHandoffState) {
           this.revision = Math.max(this.revision, snapshot.revision);
           accepted = false;
         } else if (this.lastStateSender === message.peerId && snapshot.revision <= this.lastStateRevision) {
@@ -346,6 +370,9 @@ export class ShardConnection {
           const revision = Math.max(this.revision + 1, snapshot.revision);
           const normalized = { ...snapshot, revision };
           this.revision = revision;
+          this.awaitingHostState = false;
+          this.handoffHostId = '';
+          this.authoritativeHostId = message.peerId;
           this.lastStateSender = message.peerId;
           this.lastStateRevision = snapshot.revision;
           this.lastSnapshot = normalized;
@@ -359,9 +386,18 @@ export class ShardConnection {
       this.syncPeers([...result.data.peers, message.peerId, ...this.election.peerIds]);
     }
     this.handleHostChange(previousHost);
-    if (accepted && message.type === 'hello' && this.isHost) this.sendLatestState(message.peerId);
+    if (accepted && message.type === 'hello' && message.peerId !== this.peerId) {
+      if (this.isHost && !this.awaitingHostState) {
+        this.sendLatestState(message.peerId);
+      } else if (message.peerId === this.hostId && (this.lastSnapshot || this.lastWorld)) {
+        this.sendLatestState(message.peerId, true);
+      }
+    }
     if (!accepted) return;
     for (const handler of this.handlers) handler(deliveredMessage);
+    if (accepted && wasAwaitingHostState && this.isHost && message.type === 'state') {
+      this.broadcastSnapshot(this.lastSnapshot ?? deliveredMessage.payload as AuthoritativeSnapshot);
+    }
   }
 
   private syncPeers(peerIds?: Iterable<string>): void {
@@ -387,6 +423,9 @@ export class ShardConnection {
 
   private handleHostChange(previousHost: string): void {
     if (previousHost === this.hostId || !this.connected) return;
+    const cachedSnapshot = this.lastSnapshot;
+    const hasCachedAuthority = cachedSnapshot && this.authoritativeHostId && this.authoritativeHostId !== this.peerId;
+    if (this.authoritativeHostId !== previousHost) this.lastSnapshot = undefined;
     this.lastStateSender = '';
     this.lastStateRevision = -1;
     const announcement: PeerMessage = {
@@ -396,18 +435,40 @@ export class ShardConnection {
       payload: { hostId: this.hostId, peers: this.election.peerIds },
     };
     this.send(announcement);
-    if (this.isHost) {
-      const snapshot = this.lastSnapshot
+    if (!this.isHost) {
+      this.awaitingHostState = false;
+      this.handoffHostId = '';
+      this.authoritativeHostId = this.hostId;
+      if (this.hostId && !this.departedPeers.has(this.hostId)) this.sendHello(this.hostId);
+    } else if (previousHost && previousHost !== this.peerId && !this.departedPeers.has(previousHost)) {
+      this.authoritativeHostId = previousHost;
+      this.handoffHostId = previousHost;
+      this.awaitingHostState = true;
+      this.sendHello(previousHost);
+    } else if (hasCachedAuthority || this.peerCount === 0) {
+      this.awaitingHostState = false;
+      this.handoffHostId = '';
+      this.authoritativeHostId = this.peerId;
+      const snapshot = cachedSnapshot
         ?? (this.lastWorld ? createAuthoritativeSnapshot(this.lastWorld, this.revision) : undefined);
       if (snapshot) this.publishSnapshot(snapshot, undefined, true);
+    } else {
+      this.authoritativeHostId = '';
+      this.handoffHostId = '';
+      this.awaitingHostState = true;
+      this.sendHello();
     }
     this.emitStatus();
   }
 
-  private sendLatestState(target: string): void {
-    if (!this.isHost) return;
-    if (this.lastSnapshot) this.sendState(this.lastSnapshot, target);
-    else if (this.lastWorld) this.broadcastState(this.lastWorld, target);
+  private sendLatestState(target: string, formerHost = false): void {
+    if ((!this.isHost && !formerHost) || (this.isHost && this.awaitingHostState)) return;
+    if (this.lastSnapshot) {
+      this.sendState(this.lastSnapshot, target);
+    } else if (this.lastWorld) {
+      if (formerHost && !this.isHost) this.sendState(createAuthoritativeSnapshot(this.lastWorld, this.revision), target);
+      else this.broadcastState(this.lastWorld, target);
+    }
   }
 
   private sendHello(target?: string): void {
@@ -445,7 +506,15 @@ export class ShardConnection {
 
   broadcastState(world: WorldState, target?: string): void {
     this.lastWorld = world;
-    if (!this.isHost || (this.peerCount === 0 && !target)) return;
+    if (!this.isHost) return;
+    if (this.awaitingHostState) {
+      if (this.handoffHostId && !this.departedPeers.has(this.handoffHostId) && this.election.peerIds.includes(this.handoffHostId)) return;
+      this.awaitingHostState = false;
+      this.handoffHostId = '';
+      this.authoritativeHostId = this.peerId;
+    }
+    this.authoritativeHostId = this.peerId;
+    if (this.peerCount === 0 && !target) return;
     this.broadcastSnapshot(createAuthoritativeSnapshot(world, this.revision), target);
   }
 
@@ -454,9 +523,15 @@ export class ShardConnection {
   }
 
   private publishSnapshot(snapshot: AuthoritativeSnapshot, target: string | undefined, notify: boolean): void {
-    if (!this.isHost || (this.peerCount === 0 && !target && !notify)) return;
+    if (!this.isHost || this.awaitingHostState || (this.peerCount === 0 && !target && !notify)) return;
+    if (!notify && this.lastSnapshot && this.authoritativeHostId !== this.peerId) {
+      snapshot = this.lastSnapshot;
+    }
     const revision = Math.max(snapshot.revision, this.revision) + 1;
     this.revision = revision;
+    this.awaitingHostState = false;
+    this.handoffHostId = '';
+    this.authoritativeHostId = this.peerId;
     this.lastSnapshot = { ...snapshot, revision };
     this.lastStateSender = this.peerId;
     this.lastStateRevision = revision;
@@ -497,6 +572,10 @@ export class ShardConnection {
 
     this.lastWorld = undefined;
     this.lastSnapshot = undefined;
+    this.authoritativeHostId = '';
+    this.awaitingHostState = false;
+    this.handoffHostId = '';
+    this.pendingMessages = [];
     this.lastStateSender = '';
     this.lastStateRevision = -1;
     this.revision = 0;

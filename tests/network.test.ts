@@ -10,8 +10,9 @@ import {
   mergeAuthoritativeSnapshot,
   selectHost,
 } from '../packages/core-engine/src/network';
-import type { PeerMessage } from '../packages/core-engine/src/network';
-import { createInitialWorld } from '../packages/core-engine/src/world';
+import type { AuthoritativeSnapshot, PeerMessage, WorldAction } from '../packages/core-engine/src/network';
+import { createInitialWorld, createResourceNodes } from '../packages/core-engine/src/world';
+import { gatherNode } from '../packages/core-engine/src/rules';
 
 vi.mock('trystero', () => ({ joinRoom: vi.fn() }));
 
@@ -19,20 +20,34 @@ type MessageHandler = (data: unknown, context: { peerId: string }) => void;
 type SentMessage = { message: PeerMessage; target?: string };
 
 class MockRoom {
+  static rooms = new Set<MockRoom>();
+
   readonly ready = Promise.resolve();
   readonly sent: SentMessage[] = [];
   readonly peers: Record<string, { peerId: string }> = {};
+  world = createInitialWorld();
+  revision = 0;
   private messageHandler: MessageHandler | undefined;
   private joinHandler: ((context: PeerJoinContext) => void) | undefined;
   private leaveHandler: ((context: PeerLeaveContext) => void) | undefined;
   private errorHandler: ((error: RoomError) => void) | undefined;
 
-  constructor(readonly selfId: string) {}
+  constructor(readonly selfId: string) {
+    MockRoom.rooms.add(this);
+  }
 
   makeAction(): MessageAction {
     return {
       send: async (data, options) => {
-        this.sent.push({ message: data as unknown as PeerMessage, target: typeof options?.target === 'string' ? options.target : undefined });
+        const message = data as unknown as PeerMessage;
+        const target = typeof options?.target === 'string' ? options.target : undefined;
+        this.sent.push({ message, target });
+        const targets = target ? [target] : [...MockRoom.rooms].map((room) => room.selfId);
+        for (const peerId of targets) {
+          for (const room of MockRoom.rooms) {
+            if (room !== this && room.selfId === peerId) room.receive(message, this.selfId);
+          }
+        }
       },
       onMessage: (handler) => {
         this.messageHandler = handler as MessageHandler;
@@ -45,7 +60,10 @@ class MockRoom {
 
   getSelf = async () => ({ peerId: this.selfId });
   getPeers = () => this.peers;
-  leave = async () => undefined;
+  leave = async () => {
+    MockRoom.rooms.delete(this);
+    for (const room of MockRoom.rooms) room.leavePeer(this.selfId);
+  };
 
   onPeerJoin(handler: (context: PeerJoinContext) => void): () => void {
     this.joinHandler = handler;
@@ -76,17 +94,45 @@ class MockRoom {
     this.leaveHandler?.({ peerId, userId: peerId });
   }
 
+  receiveAuthoritative(message: PeerMessage): void {
+    if (message.type !== 'state') return;
+    const result = applyNewerSnapshot(this.world, message.payload as AuthoritativeSnapshot, this.revision);
+    this.world = result.world;
+    this.revision = result.revision;
+  }
+
+  applyAction(message: PeerMessage): void {
+    if (message.type !== 'action') return;
+    const action = message.payload as WorldAction;
+    const node = createResourceNodes().find((candidate) => candidate.id === action.nodeId);
+    if (action.kind === 'gather' && node) gatherNode(this.world, node);
+  }
+
   fail(error: RoomError): void {
     this.errorHandler?.(error);
   }
 }
 
-async function connect(selfId: string): Promise<{ connection: ShardConnection; room: MockRoom; messages: PeerMessage[] }> {
+async function connect(selfId: string, existing: Array<{ room: MockRoom }> = []): Promise<{ connection: ShardConnection; room: MockRoom; messages: PeerMessage[] }> {
   const room = new MockRoom(selfId);
+  for (const peer of existing) {
+    room.peers[peer.room.selfId] = { peerId: peer.room.selfId };
+    peer.room.peers[room.selfId] = { peerId: room.selfId };
+  }
   vi.mocked(joinRoom).mockReturnValueOnce(room as unknown as Room);
   const connection = new ShardConnection();
   const messages: PeerMessage[] = [];
-  await connection.connect('ROOM', selfId, (message) => messages.push(message));
+  await connection.connect('ROOM', selfId, (message) => {
+    messages.push(message);
+    room.receiveAuthoritative(message);
+    room.applyAction(message);
+  });
+  for (const peer of existing) {
+    room.join(peer.room.selfId);
+    peer.room.join(room.selfId);
+  }
+  await Promise.resolve();
+  await Promise.resolve();
   return { connection, room, messages };
 }
 
@@ -97,6 +143,7 @@ function stateMessage(peerId: string, revision: number, wood: number): PeerMessa
 }
 
 beforeEach(() => {
+  MockRoom.rooms.clear();
   vi.mocked(joinRoom).mockReset();
 });
 
@@ -227,6 +274,129 @@ describe('authoritative shard networking', () => {
     expect(connection.isHost).toBe(true);
     expect(messages.findLast((message) => message.type === 'state')?.payload).toMatchObject({ revision: 5 });
     expect(room.sent.at(-1)?.message.payload).toMatchObject({ revision: 5 });
+  });
+
+  it('keeps authoritative state when a late smaller-id peer is promoted', async () => {
+    const first = await connect('peer-b');
+    const second = await connect('peer-c', [first]);
+    const authoritative = createInitialWorld();
+    authoritative.inventory.wood = 9;
+    authoritative.gathered.node = 3;
+    first.connection.broadcastState(authoritative);
+    second.connection.broadcastState(createInitialWorld());
+
+    const smaller = await connect('peer-a', [first, second]);
+
+    const handoff = smaller.messages.findLast((message) => message.type === 'state');
+    expect(handoff?.payload).toMatchObject({ inventory: { wood: 9 }, gathered: { node: 3 } });
+    expect(smaller.connection.isHost).toBe(true);
+    expect(first.connection.isHost).toBe(false);
+    expect(second.connection.isHost).toBe(false);
+    expect(smaller.room.sent.filter((entry) => entry.message.type === 'state').at(-1)?.message.payload)
+      .toMatchObject({ inventory: { wood: 9 }, gathered: { node: 3 } });
+    for (const peer of [first, second, smaller]) {
+      expect(peer.room.world.inventory.wood).toBe(9);
+      expect(peer.room.world.gathered.node).toBe(3);
+    }
+    const authoritativeWorld = createInitialWorld();
+    authoritativeWorld.inventory.wood = 9;
+    authoritativeWorld.gathered.node = 3;
+    smaller.connection.broadcastState(authoritativeWorld);
+    for (const peer of [first, second, smaller]) {
+      expect(peer.room.world.inventory.wood).toBe(9);
+      expect(peer.room.world.gathered.node).toBe(3);
+    }
+  });
+
+  it('promotes after original host departure and routes a gather action', async () => {
+    const first = await connect('peer-a');
+    const second = await connect('peer-b', [first]);
+    const third = await connect('peer-c', [first, second]);
+    expect(first.connection.isHost).toBe(true);
+    expect(second.connection.isHost).toBe(false);
+    expect(third.connection.isHost).toBe(false);
+
+    first.connection.broadcastState(createInitialWorld());
+    const node = createResourceNodes().find((candidate) => candidate.kind === 'wood');
+    if (!node) throw new Error('Missing wood node.');
+    second.room.world.player.x = node.x;
+    second.room.world.player.z = node.z;
+    gatherNode(second.room.world, node);
+    const action: Parameters<ShardConnection['sendAction']>[0] = { kind: 'gather', nodeId: node.id, x: node.x, z: node.z };
+    second.connection.sendAction(action);
+    first.connection.broadcastState(first.room.world);
+    expect(third.room.sent.some((entry) => entry.message.type === 'action')).toBe(false);
+    expect(second.room.sent.some((entry) => entry.message.type === 'action' && entry.target === 'peer-a')).toBe(true);
+    for (const peer of [first, second, third]) {
+      expect(peer.room.world.inventory.wood).toBe(9);
+      expect(peer.room.world.gathered[node.id]).toBe(1);
+    }
+
+    first.room.leave();
+    expect(second.connection.isHost).toBe(true);
+    expect(third.connection.isHost).toBe(false);
+    expect(second.messages.findLast((message) => message.type === 'state')?.payload).toMatchObject({ inventory: { wood: 9 } });
+    expect(third.messages.findLast((message) => message.type === 'state')?.payload).toMatchObject({ inventory: { wood: 9 } });
+    for (const peer of [second, third]) {
+      expect(peer.room.world.inventory.wood).toBe(9);
+      expect(peer.room.world.gathered[node.id]).toBe(1);
+      expect(peer.connection.peerCount).toBe(1);
+    }
+  });
+
+  it('converges all shared state through gathering, late-peer promotion, and original-host departure', async () => {
+    const established = await connect('peer-b');
+    const gatherer = await connect('peer-c', [established]);
+    expect(established.connection.isHost).toBe(true);
+    expect(gatherer.connection.isHost).toBe(false);
+
+    const node = createResourceNodes().find((candidate) => candidate.kind === 'wood');
+    if (!node) throw new Error('Missing wood node.');
+    gatherer.room.world.player.x = node.x;
+    gatherer.room.world.player.z = node.z;
+    gatherer.connection.sendAction({ kind: 'gather', nodeId: node.id, x: node.x, z: node.z });
+    const authoritative = established.room.world;
+    authoritative.structures.push({
+      id: 'shared-wall', typeId: 'wall', x: 1, y: 0, z: 1, rotation: 0, hp: 100,
+      ownerHash: 'peer-b', lastMaintainedEpochHr: 1, flags: 0,
+    });
+    authoritative.vault.push({ id: 'shared-vault', typeId: 'floor', archivedAtEpochHr: 2, reason: 'decayed' });
+    authoritative.boss = { defeated: true, health: 0, parries: 3 };
+    authoritative.resourceRegrowth = { [node.id]: 123 };
+    established.connection.broadcastState(authoritative);
+
+    for (const peer of [established, gatherer]) {
+      expect(peer.room.world.inventory.wood).toBe(9);
+      expect(peer.room.world.gathered[node.id]).toBe(1);
+    }
+
+    const late = await connect('peer-a', [established, gatherer]);
+    expect(late.connection.isHost).toBe(true);
+    expect(established.connection.isHost).toBe(false);
+    expect(gatherer.connection.isHost).toBe(false);
+
+    for (const peer of [established, gatherer, late]) {
+      expect(peer.room.world.inventory.wood).toBe(9);
+      expect(peer.room.world.gathered[node.id]).toBe(1);
+    }
+
+    await established.room.leave();
+    expect(late.connection.isHost).toBe(true);
+    expect(gatherer.connection.isHost).toBe(false);
+
+    const expected = {
+      inventory: authoritative.inventory,
+      structures: authoritative.structures,
+      vault: authoritative.vault,
+      boss: authoritative.boss,
+      gathered: authoritative.gathered,
+      resourceRegrowth: authoritative.resourceRegrowth,
+    };
+    for (const peer of [late, gatherer]) {
+      const { inventory, structures, vault, boss, gathered, resourceRegrowth } = peer.room.world;
+      expect({ inventory, structures, vault, boss, gathered, resourceRegrowth }).toEqual(expected);
+      expect(inventory.wood).toBe(9);
+    }
   });
 
   it('ignores messages from departed peers and clears cached state on reconnection', async () => {
