@@ -12,7 +12,7 @@ The prototype includes:
 - Snap-grid building anchored to a Hearth Core, structure maintenance, lazy three-stage decay, and blueprint vaulting.
 - Persistent local saves using OPFS, IndexedDB, and localStorage fallbacks.
 - A dual-path Mist Warden encounter: crafted gear, carried or placed turret, or three timed parries.
-- A Trystero host/join prototype with peer presence, positions, exactly-once host-authoritative actions, retryable action results, snapshots, deterministic host election, authoritative state preservation through host handoff, and explicit room teardown/identity reset across reconnects. Real-browser regressions cover gathering, host migration, reconnect convergence, and placed-turret boss victory.
+- A Trystero host/join prototype with peer presence, positions, exactly-once host-authoritative actions, retryable action results, snapshots, deterministic host election, authoritative state preservation through host handoff, and explicit room teardown/identity reset across reconnects. Real-browser regressions cover gathering, host migration, reconnect convergence, placed-turret boss victory, dropped action-result retry with the same action ID, and delayed old-host snapshot rejection.
 - A local Wish Forge with sanitized player prose, deterministic feature extraction/scoring, and quadratic voting.
 - A PWA manifest and generated service worker through `vite-plugin-pwa`.
 
@@ -62,7 +62,7 @@ The following checks were run successfully in the current worktree:
 - `npm run build`: passed; PWA generated 13 precache entries. The build retains Vite's large-chunk warning for the lazy physics module.
 - Development Playwright: **11 tests passed**, covering five GLB assets, first-frame rendering, Wayfarer traversal, tool-assisted gathering reach, resource gathering/regrowth with save/reload verification, all eight building primitives, persistence, crafted-gear and placed-turret boss victories, three-parry victory, Wish Forge submit/vote, and mobile rendering.
 - Production Playwright: **1 test passed**, including a service-worker-controlled offline reload.
-- Multiplayer Playwright: **4 tests passed** in real browser contexts, including exact single-action deltas, remote 3D avatar lifecycle, three-peer gathering, late-peer promotion, original-host departure, reconnect convergence with one elected host, shared-state convergence, and a placed Watch Turret defeating the Mist Warden through host-authoritative multiplayer. Store-level regressions also cover host-authoritative turret victory, duplicate actions, and lazy regrowth through non-host gathering and host promotion.
+- Multiplayer Playwright: **6 tests passed** in real browser contexts, including exact single-action deltas, remote 3D avatar lifecycle, three-peer gathering, late-peer promotion, original-host departure, reconnect convergence with one elected host, shared-state convergence, a placed Watch Turret defeating the Mist Warden through host-authoritative multiplayer, dropped action-result retry with the same action ID, and delayed old-host snapshot rejection. Store-level regressions also cover host-authoritative turret victory, duplicate actions, dropped results, stale results, and lazy regrowth through non-host gathering and host promotion.
 
 The production budget check measures every file in `dist/` using Node's gzip implementation. The latest verified build is **2,224.39 kB gzip (2,224,394 bytes)** against the **3,500 kB** budget, with a **251.79 kB gzip (251,794 bytes)** initial renderer subset against the **600 kB** budget. These measurements are reproducible with `npm run budget:production` after a build.
 
@@ -70,14 +70,13 @@ The production budget check measures every file in `dist/` using Node's gzip imp
 
 ## Remaining work
 
-1. Extend browser coverage for dropped action responses and delayed old-host snapshots; retain the new late-join, timeout, reconnect, and host-migration regressions.
-2. Extend multiplayer browser coverage for delayed action responses; real-browser placed-turret combat, reconnect convergence, and store-level victory replication are covered.
-3. Verify Pixal3D generation when its required clip-vision weights are available; retain the working TRELLIS.2 path.
-4. Add the planned Cloudflare edge-control, persistent edge storage, TURN credential, and governed CI/canary infrastructure only with the required human review.
-5. Keep the production download below the configured 3.5 MB gzip budget and the core renderer below 600 kB gzip.
+1. Extend timed lazy-regrowth browser coverage through host handoff; store-level regrowth/handoff is covered.
+2. Verify Pixal3D generation when its required clip-vision weights are available; retain the working TRELLIS.2 path.
+3. Add the planned Cloudflare edge-control, persistent edge storage, TURN credential, and governed CI/canary infrastructure only with the required human review.
+4. Keep the production download below the configured 3.5 MB gzip budget and the core renderer below 600 kB gzip.
 
 ## GitHub handoff
 
-Commits `639d2ec` (exactly-once shard actions), `1107c68` (generated Wayfarer Ally avatar), `caf1567` (verified handoff), `8c18e04` (tool-assisted gathering reach), `e0df50c` (verified handoff), `ae9a066` (placed-turret combat victory), `b167490` (verified debug-regrowth persistence), `0c73155` (regrowth gathering through host handoff), `c47527b` (verified multiplayer turret combat), `fb13c49` (verified shard reconnect), and `c077a98` (delayed old-host snapshot regression) were pushed to `main` through the repository-local Ed25519 SSH key under `.git/`; private keys and tokens are not committed. See `ZED-STATIONARY-HANDOFF.md` for the push command and current baseline.
+Recent commits include `c077a98` (delayed old-host snapshot regression), `69c316c` (real-browser dropped-action retry and delayed snapshot coverage), and earlier verified gameplay handoffs through `fb13c49`; all were pushed to `main` through the repository-local Ed25519 SSH key under `.git/`. Private keys and tokens are not committed. See `ZED-STATIONARY-HANDOFF.md` for the push command and current baseline.
 
 See `ZED-STATIONARY-HANDOFF.md` for the stationary-agent starting point, environment notes, validation commands, and next actions.
