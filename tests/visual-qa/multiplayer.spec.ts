@@ -53,6 +53,64 @@ test('two browser contexts connect to a real WebRTC shard', async ({ browser }) 
   }
 });
 
+test('a placed Watch Turret defeats the Mist Warden through host-authoritative multiplayer', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const contexts = await Promise.all([browser.newContext(), browser.newContext()]);
+  const pages = await Promise.all(contexts.map((context) => context.newPage()));
+  const room = `QA${Date.now().toString().slice(-8)}`;
+  try {
+    for (const page of pages) {
+      await page.goto(baseUrl.href);
+      await expect(page.locator('body')).toHaveClass(/\bready\b/);
+      await page.locator('#room-code').fill(room);
+    }
+    for (const page of pages) {
+      await page.locator('#shard-button').click();
+      await expect(page.locator('#shard-button')).toHaveText('LEAVE', { timeout: 60_000 });
+    }
+    for (const page of pages) {
+      await expect(page.locator('#peer-status')).toContainText('2/8', { timeout: 60_000 });
+    }
+    await expect.poll(async () => (await Promise.all(
+      pages.map((page) => page.evaluate(() => window.__hearthfallDebug?.isHost())),
+    )).filter(Boolean).length).toBe(1);
+    const hostFlags = await Promise.all(pages.map((page) => page.evaluate(() => window.__hearthfallDebug?.isHost())));
+    expect(hostFlags.filter(Boolean)).toHaveLength(1);
+    const hostIndex = hostFlags.findIndex(Boolean);
+    const host = pages[hostIndex];
+    const guest = pages[hostIndex === 0 ? 1 : 0];
+    if (!host || !guest) throw new Error('No elected host and guest available for turret combat.');
+
+    await guest.locator('[data-action="build"]').click();
+    await guest.locator('[data-building="watch-turret"]').dispatchEvent('click');
+    await guest.locator('#place-building').dispatchEvent('click');
+    const readCombat = (page: typeof host) => page.evaluate(() => {
+      const snapshot = window.__hearthfallDebug?.snapshot();
+      return {
+        boss: snapshot?.boss,
+        turrets: snapshot?.structures.filter((structure) => structure.typeId === 'watch-turret' && structure.hp > 0).length,
+      };
+    });
+    await expect.poll(() => readCombat(host)).toMatchObject({ turrets: 1 });
+    await expect.poll(() => readCombat(guest)).toMatchObject({ turrets: 1 });
+
+    await guest.evaluate(() => window.__hearthfallDebug?.moveTo({ x: -18, z: -17 }));
+    await guest.waitForTimeout(500);
+    await host.evaluate(() => window.__hearthfallDebug?.moveTo({ x: -18, z: -17 }));
+
+    for (let hit = 0; hit < 18; hit += 1) await guest.locator('[data-action="attack"]').click();
+    for (const page of pages) {
+      await expect.poll(() => page.evaluate(() => {
+        const snapshot = window.__hearthfallDebug?.snapshot();
+        return { boss: snapshot?.boss, turrets: snapshot?.structures.filter((structure) => structure.typeId === 'watch-turret' && structure.hp > 0).length };
+      }), { timeout: 60_000 }).toEqual({ boss: { defeated: true, health: 0, parries: 0 }, turrets: 1 });
+    }
+    expect(await host.evaluate(() => window.__hearthfallDebug?.isHost())).toBe(true);
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
+  }
+});
+
 test('three browser contexts converge through host promotion and departure', async ({ browser }) => {
   test.setTimeout(180_000);
   const contexts = await Promise.all([browser.newContext(), browser.newContext(), browser.newContext()]);
