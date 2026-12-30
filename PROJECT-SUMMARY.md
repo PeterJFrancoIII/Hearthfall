@@ -78,6 +78,6 @@ The production budget check measures every file in `dist/` using Node's gzip imp
 
 ## GitHub handoff
 
-Commits `639d2ec` (exactly-once shard actions), `1107c68` (generated Wayfarer Ally avatar), and `caf1567` (verified handoff) were pushed to `main` through the repository-local Ed25519 SSH key under `.git/`; private keys and tokens are not committed. The tool-assisted gathering increment is recorded in the current handoff after its commit. See `ZED-STATIONARY-HANDOFF.md` for the push command and current baseline.
+Commits `639d2ec` (exactly-once shard actions), `1107c68` (generated Wayfarer Ally avatar), `caf1567` (verified handoff), and `8c18e04` (tool-assisted gathering reach) were pushed to `main` through the repository-local Ed25519 SSH key under `.git/`; private keys and tokens are not committed. See `ZED-STATIONARY-HANDOFF.md` for the push command and current baseline.
 
 See `ZED-STATIONARY-HANDOFF.md` for the stationary-agent starting point, environment notes, validation commands, and next actions.
