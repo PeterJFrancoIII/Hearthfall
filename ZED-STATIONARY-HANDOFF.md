@@ -11,8 +11,8 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 ## Current baseline
 
 - The source prototype is implemented; it is not a finished production release.
-- Typecheck, **8 test files / 60 Vitest tests**, production build, and **14 Playwright tests** have passed across development, production, and multiplayer suites.
-- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Commits `639d2ec`, `1107c68`, `caf1567`, `8c18e04`, `e0df50c`, `ae9a066`, `b167490`, and `0c73155` (regrowth gathering through host handoff) are pushed to `main`; `origin/main` is the current baseline.
+- Typecheck, **8 test files / 60 Vitest tests**, production build, and **15 Playwright tests** have passed across development, production, and multiplayer suites on the current worktree.
+- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Commits `639d2ec`, `1107c68`, `caf1567`, `8c18e04`, `e0df50c`, `ae9a066`, `b167490`, `0c73155`, and `c47527b` (verified multiplayer turret combat) are pushed to `main`; `origin/main` is the current baseline.
 - No Tier 3 infrastructure file is changed in the current increments.
 
 ## First actions for the stationary agent
@@ -33,7 +33,7 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 3. Start the human-test app with `HEARTHFALL-HUMAN-TEST.bat` or `cmd /c "npm run dev"`, then open the Vite URL.
 4. Address the highest-value remaining work in this order:
    - Browser coverage for dropped action responses, reconnects, and delayed old-host snapshots.
-   - Add real-browser placed-turret combat and delayed action-response coverage; store-level victory replication and normal-play turret victory already pass.
+   - Extend real-browser multiplayer coverage for delayed action responses and reconnects; placed-turret combat now passes in a real two-browser session.
    - Extend browser regrowth coverage to exercise the timed lazy-regrowth path through host handoff; store-level regrowth/handoff now passes.
    - Verify Pixal3D generation when its required clip-vision weights are available; the TRELLIS.2 path is already generated and integrated.
    - Human-reviewed Cloudflare infrastructure and canary rollout work.
@@ -67,6 +67,7 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 - `ae9a066`: a placed Watch Turret defeats the Mist Warden in normal browser play and persists after reload; remote attack results now synchronize authoritative boss/player health before snapshots. Full gate passed: typecheck, **59 Vitest tests**, **14 Playwright tests**, and production build.
 - `b167490`: debug resource regrowth now emits changes and awaits persistence, with a browser regression proving the exhausted node stays regrown after reload. Full gate passed: typecheck, **59 Vitest tests**, **14 Playwright tests**, and production build.
 - `0c73155`: exhausted regrowth-due nodes remain selectable for gathering; a real-store multiplayer regression verifies non-host gathering, authoritative propagation, and timestamp preservation through host promotion. Full gate passed: typecheck, **60 Vitest tests**, **14 Playwright tests**, and production build.
+- `c47527b`: added a real two-context WebRTC browser regression where a placed Watch Turret defeats the Mist Warden through host-authoritative multiplayer and both peers retain the turret and matching victory state. Full gate passed on the current worktree: typecheck, **60 Vitest tests**, **15 Playwright tests** (11 development, 1 production, 3 multiplayer), and production build.
 - Final production gzip: **2,224.26 kB / 2,224,265 bytes total** and **251.67 kB / 251,667 bytes initial renderer**, within the 3,500/600 kB budgets. PWA precache contains 13 entries.
 - Push with:
 
