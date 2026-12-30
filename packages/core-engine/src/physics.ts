@@ -43,8 +43,8 @@ export class MovementPhysics {
   private readonly controller: KinematicCharacterController;
   private readonly playerBody: RigidBody;
   private readonly playerCollider: Collider;
-  private readonly speed: number;
-  private readonly runSpeed: number;
+  private speed: number;
+  private runSpeed: number;
   private readonly positionComponent: MovementComponent;
   private readonly velocityComponent: MovementComponent;
   private disposed = false;
@@ -132,6 +132,12 @@ export class MovementPhysics {
     const next = this.playerBody.translation();
     this.writeComponents(next.x, next.z, movement.x / dt, movement.z / dt);
     return this.position;
+  }
+
+  setSpeeds(speed: number, runSpeed: number): void {
+    if (this.disposed) return;
+    this.speed = speed;
+    this.runSpeed = runSpeed;
   }
 
   setPosition(position: PhysicsPosition): void {

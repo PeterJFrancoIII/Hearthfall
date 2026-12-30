@@ -42,6 +42,38 @@ test('gathers wood, stone, and shard nodes through the browser controls', async 
   }
 });
 
+test('crafts a Wayfarer Kit and boosts walking and running movement', async ({ page }) => {
+  await openGame(page);
+  await moveTo(page, { x: 0, z: 0 });
+  await page.keyboard.press('c');
+  await page.locator('[data-item="wayfarer"]').click();
+  await page.keyboard.press('Escape');
+  expect((await snapshot(page)).inventory.items.wayfarer).toBe(1);
+
+  const movement = await page.evaluate(async () => {
+    const mainSource = await (await fetch('/src/main.ts')).text();
+    const match = mainSource.match(/import \{ game \} from "([^"]*game-store\.ts[^"]*)"/);
+    const modulePath = match?.[1];
+    if (!modulePath) throw new Error('Unable to locate the live game store module.');
+    const module = await import(/* @vite-ignore */ modulePath);
+    const measure = (run: boolean): number => {
+      const start = { ...module.game.world.player };
+      module.game.move(1, 0, 1 / 60, run);
+      const distance = Math.hypot(module.game.world.player.x - start.x, module.game.world.player.z - start.z);
+      module.game.world.player.x = start.x;
+      module.game.world.player.z = start.z;
+      module.game.physics?.setPosition(start);
+      return distance;
+    };
+    return {
+      walking: measure(false),
+      running: measure(true),
+    };
+  });
+  expect(movement.walking).toBeCloseTo(5.625 / 60, 3);
+  expect(movement.running).toBeCloseTo(10 / 60, 3);
+});
+
 test('regrows an exhausted resource node in the browser', async ({ page }) => {
   await openGame(page);
   const node = await page.evaluate(() => window.__hearthfallDebug?.resourceNodes()[0]);

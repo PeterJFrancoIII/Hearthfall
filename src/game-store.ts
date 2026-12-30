@@ -16,6 +16,15 @@ import { ShardConnection, createPeerId } from '../packages/core-engine/src/netwo
 export type Panel = 'craft' | 'build' | 'wish' | 'help' | null;
 export type Listener = () => void;
 
+const WALK_SPEED = 4.5;
+const RUN_SPEED = 8;
+const WAYFARER_SPEED_MULTIPLIER = 1.25;
+
+function movementSpeeds(world: WorldState): { speed: number; runSpeed: number } {
+  const multiplier = (world.inventory.items.wayfarer ?? 0) > 0 ? WAYFARER_SPEED_MULTIPLIER : 1;
+  return { speed: WALK_SPEED * multiplier, runSpeed: RUN_SPEED * multiplier };
+}
+
 export class GameStore {
   world: WorldState = createInitialWorld();
   selectedItem: ItemId | null = null;
@@ -80,7 +89,11 @@ export class GameStore {
   private async initializePhysics(): Promise<void> {
     try {
       const { MovementPhysics } = await import('../packages/core-engine/src/physics');
-      this.physics = await MovementPhysics.create({ position: { x: this.world.player.x, z: this.world.player.z } });
+      this.physics = await MovementPhysics.create({
+        position: { x: this.world.player.x, z: this.world.player.z },
+        ...movementSpeeds(this.world),
+      });
+      this.syncMovementSpeeds();
       this.physicsReady = true;
     } catch {
       this.physicsReady = false;
@@ -131,7 +144,8 @@ export class GameStore {
       this.world.player.x = position.x;
       this.world.player.z = position.z;
     } else {
-      const speed = run ? 8 : 4.5;
+      const speeds = movementSpeeds(this.world);
+      const speed = run ? speeds.runSpeed : speeds.speed;
       this.world.player.x = Math.max(-30, Math.min(30, this.world.player.x + dx * speed * delta));
       this.world.player.z = Math.max(-30, Math.min(30, this.world.player.z + dz * speed * delta));
     }
@@ -162,6 +176,12 @@ export class GameStore {
     void this.persist();
   }
 
+  private syncMovementSpeeds(): void {
+    if (!this.physics) return;
+    const { speed, runSpeed } = movementSpeeds(this.world);
+    this.physics.setSpeeds(speed, runSpeed);
+  }
+
   craft(itemId: ItemId): void {
     if (this.connection.connected && this.connection.peerCount > 0) {
       const action: WorldAction = { kind: 'craft', itemId, x: this.world.player.x, z: this.world.player.z };
@@ -169,6 +189,7 @@ export class GameStore {
     }
     const result = craftItem(this.world, itemId);
     this.message = result.message;
+    if (result.ok && itemId === 'wayfarer') this.syncMovementSpeeds();
     this.refreshEncounter();
     this.emit();
     void this.persist();
@@ -387,6 +408,7 @@ export class GameStore {
           if (merged.revision !== this.lastWorldRevision) {
             this.lastWorldRevision = merged.revision;
             this.world = merged.world;
+            this.syncMovementSpeeds();
             this.refreshEncounter();
             this.encounter.playerHealth = this.world.player.health;
             this.emit();
@@ -420,6 +442,7 @@ export class GameStore {
     } else if (action.kind === 'craft' && action.itemId) {
       const result = craftItem(this.world, action.itemId);
       this.message = result.message;
+      if (result.ok && action.itemId === 'wayfarer') this.syncMovementSpeeds();
     } else if (action.kind === 'place' && action.typeId) {
       if (Math.hypot(action.x - actorPosition.x, action.z - actorPosition.z) <= 3) {
         const result = placeStructure(this.world, { typeId: action.typeId, x: action.x, z: action.z, rotation: action.rotation }, actorId);
