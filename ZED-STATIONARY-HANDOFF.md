@@ -12,7 +12,7 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 
 - The source prototype is implemented; it is not a finished production release.
 - Typecheck, **8 test files / 59 Vitest tests**, production build, and **14 Playwright tests** have passed across development, production, and multiplayer suites.
-- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Commits `639d2ec`, `1107c68`, `caf1567`, `8c18e04`, `e0df50c`, and `ae9a066` (placed-turret combat victory) are pushed to `main`; `origin/main` is the current baseline.
+- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Commits `639d2ec`, `1107c68`, `caf1567`, `8c18e04`, `e0df50c`, `ae9a066`, and `b167490` (verified debug-regrowth persistence) are pushed to `main`; `origin/main` is the current baseline.
 - No Tier 3 infrastructure file is changed in the current increments.
 
 ## First actions for the stationary agent
@@ -34,7 +34,7 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 4. Address the highest-value remaining work in this order:
    - Browser coverage for dropped action responses, reconnects, and delayed old-host snapshots.
    - Add a browser test for a placed Watch Turret defeating the Mist Warden; immediate activation already has unit coverage.
-   - Extend regrowth QA to verify host-authoritative replication and save/reload timing.
+   - Extend multiplayer regrowth coverage to verify host-authoritative lazy regrowth and save/reload timing after host handoff.
    - Verify Pixal3D generation when its required clip-vision weights are available; the TRELLIS.2 path is already generated and integrated.
    - Human-reviewed Cloudflare infrastructure and canary rollout work.
 
@@ -65,7 +65,8 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 - `8c18e04`: crafted matching tools extend gathering reach from 3 to 4 world units for local and remote host-authoritative gathering, with a new browser regression. Full gate passed: typecheck, **58 Vitest tests**, **13 Playwright tests**, and production build.
 - `e0df50c`: verified gathering handoff.
 - `ae9a066`: a placed Watch Turret defeats the Mist Warden in normal browser play and persists after reload; remote attack results now synchronize authoritative boss/player health before snapshots. Full gate passed: typecheck, **59 Vitest tests**, **14 Playwright tests**, and production build.
-- Final production gzip: **2,224.22 kB / 2,224,222 bytes total** and **251.63 kB / 251,625 bytes initial renderer**, within the 3,500/600 kB budgets. PWA precache contains 13 entries.
+- `b167490`: debug resource regrowth now emits changes and awaits persistence, with a browser regression proving the exhausted node stays regrown after reload. Full gate passed: typecheck, **59 Vitest tests**, **14 Playwright tests**, and production build.
+- Final production gzip: **2,224.24 kB / 2,224,241 bytes total** and **251.64 kB / 251,644 bytes initial renderer**, within the 3,500/600 kB budgets. PWA precache contains 13 entries.
 - Push with:
 
   ```text
