@@ -11,8 +11,8 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 ## Current baseline
 
 - The source prototype is implemented; it is not a finished production release.
-- Typecheck, **8 test files / 61 Vitest tests**, production build, and **18 Playwright tests** have passed across development, production, and multiplayer suites on the current worktree.
-- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. `69c316c` (real-browser dropped-action retry and delayed old-host snapshot coverage) is pushed to `main`; `origin/main` is the current baseline. Earlier handoffs include `c077a98`, `fb13c49`, `c47527b`, `0c73155`, and `b167490`.
+- Typecheck, **8 test files / 61 Vitest tests**, production build, and **19 Playwright tests** have passed across development, production, and multiplayer suites on the current worktree.
+- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. `9bffc4d` (real-browser regrowth through host handoff) is pushed to `main`; `origin/main` is the current baseline. Earlier handoffs include `69c316c`, `c077a98`, `fb13c49`, `c47527b`, `0c73155`, and `b167490`.
 - No Tier 3 infrastructure file is changed in the current increments.
 
 ## First actions for the stationary agent
@@ -32,7 +32,6 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
    Playwright configurations start and reuse the appropriate Vite development or preview server. Run the three browser commands sequentially on this workstation; its artifact cleanup can race when suites run concurrently.
 3. Start the human-test app with `HEARTHFALL-HUMAN-TEST.bat` or `cmd /c "npm run dev"`, then open the Vite URL.
 4. Address the highest-value remaining work in this order:
-   - Extend browser regrowth coverage to exercise the timed lazy-regrowth path through host handoff; store-level regrowth/handoff now passes.
    - Add another small functional gameplay increment while retaining the passing network regressions.
    - Verify Pixal3D generation when its required clip-vision weights are available; the TRELLIS.2 path is already generated and integrated.
    - Human-reviewed Cloudflare infrastructure and canary rollout work.
@@ -41,7 +40,7 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 
 - The terminal wrapper on this Windows workstation has intermittently returned exit code 255, truncated output, or terminated background processes. Prefer bounded commands and capture output to files when necessary. PowerShell profiles may print an unrelated `conda` error; use `cmd.exe /d /s /c` for project commands.
 - GitHub CLI authentication works, but its OAuth token cannot update `.github/workflows/ci.yml` without `workflow` scope. SSH push authentication works through the repository-local `.git/hearthfall-github` key registered as `Hearthfall development agent`; do not print or commit private keys or tokens.
-- Two-context and three-context WebRTC tests pass, including exact single-action deltas, remote avatar lifecycle, late-peer promotion, original-host departure, reconnect convergence, shared-state convergence, dropped action-result retry with the same action ID, and delayed old-host snapshot rejection. Non-host actions are request-only and host-authoritative; dropped responses time out after five seconds and can be retried with the same action ID. Unit coverage includes duplicates, retries, stale results, host departure, and newest-snapshot handoff.
+- Two-context and three-context WebRTC tests pass, including exact single-action deltas, remote avatar lifecycle, late-peer promotion, original-host departure, reconnect convergence, shared-state convergence, dropped action-result retry with the same action ID, timed lazy regrowth and gathering after host promotion, and delayed old-host snapshot rejection. Non-host actions are request-only and host-authoritative; dropped responses time out after five seconds and can be retried with the same action ID. Unit coverage includes duplicates, retries, stale results, host departure, and newest-snapshot handoff.
 - The external Asset Forge bridge reported success for the Watch Turret without producing a project GLB. The game's verified native ComfyUI script in `scripts/generate_3d_assets.py` produced five GLB assets in `public/models/`, including the Wayfarer Ally remote-avatar model; see `scripts/3D-ASSET-GENERATION.md`.
 - The current renderer is Three.js/WebGL with lazy Rapier physics. The framework's full WebGPU/ECS/Cloudflare vision remains future work.
 - Preserve existing tests. Do not weaken or delete a test to make CI pass.
@@ -70,6 +69,7 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 - `fb13c49`: reconnects now await the previous room teardown and clear Trystero's persisted app identity before joining again, preventing stale room/identity state from breaking rejoin. Added a real two-browser regression proving a guest leave/rejoin preserves exact shared state with one elected host. Full gate passed: typecheck, **60 Vitest tests**, **16 Playwright tests** (11 development, 1 production, 4 multiplayer), and production build.
 - `c077a98`: ignores a delayed snapshot from a departed old host after promotion without applying duplicate state or changing the authoritative world. Verified with typecheck, **61 Vitest tests**, **16 Playwright tests**, and production build.
 - `69c316c`: added QA-only browser network controls and real two-context WebRTC regressions proving a dropped action result can be retried with the same action ID without duplicate gathering, and a delayed snapshot from a departed host cannot roll back promoted state. Full gate passed: typecheck, **61 Vitest tests**, **18 Playwright tests** (11 development, 1 production, 6 multiplayer), and production build.
+- `9bffc4d`: added a real two-context WebRTC regression covering the production lazy-regrowth tick after host promotion, followed by gathering the regrown node through the promoted browser. Full gate passed: typecheck, **61 Vitest tests**, **19 Playwright tests** (11 development, 1 production, 7 multiplayer), and production build.
 - Final production gzip: **2,224.39 kB / 2,224,394 bytes total** and **251.79 kB / 251,794 bytes initial renderer**, within the 3,500/600 kB budgets. PWA precache contains 13 entries.
 - Push with:
 

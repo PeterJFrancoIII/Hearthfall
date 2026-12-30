@@ -62,7 +62,7 @@ The following checks were run successfully in the current worktree:
 - `npm run build`: passed; PWA generated 13 precache entries. The build retains Vite's large-chunk warning for the lazy physics module.
 - Development Playwright: **11 tests passed**, covering five GLB assets, first-frame rendering, Wayfarer traversal, tool-assisted gathering reach, resource gathering/regrowth with save/reload verification, all eight building primitives, persistence, crafted-gear and placed-turret boss victories, three-parry victory, Wish Forge submit/vote, and mobile rendering.
 - Production Playwright: **1 test passed**, including a service-worker-controlled offline reload.
-- Multiplayer Playwright: **6 tests passed** in real browser contexts, including exact single-action deltas, remote 3D avatar lifecycle, three-peer gathering, late-peer promotion, original-host departure, reconnect convergence with one elected host, shared-state convergence, a placed Watch Turret defeating the Mist Warden through host-authoritative multiplayer, dropped action-result retry with the same action ID, and delayed old-host snapshot rejection. Store-level regressions also cover host-authoritative turret victory, duplicate actions, dropped results, stale results, and lazy regrowth through non-host gathering and host promotion.
+- Multiplayer Playwright: **7 tests passed** in real browser contexts, including exact single-action deltas, remote 3D avatar lifecycle, three-peer gathering, late-peer promotion, original-host departure, reconnect convergence with one elected host, shared-state convergence, a placed Watch Turret defeating the Mist Warden through host-authoritative multiplayer, dropped action-result retry with the same action ID, timed lazy regrowth and gathering after host promotion, and delayed old-host snapshot rejection. Store-level regressions also cover host-authoritative turret victory, duplicate actions, dropped results, stale results, and lazy regrowth through non-host gathering and host promotion.
 
 The production budget check measures every file in `dist/` using Node's gzip implementation. The latest verified build is **2,224.39 kB gzip (2,224,394 bytes)** against the **3,500 kB** budget, with a **251.79 kB gzip (251,794 bytes)** initial renderer subset against the **600 kB** budget. These measurements are reproducible with `npm run budget:production` after a build.
 
@@ -70,13 +70,13 @@ The production budget check measures every file in `dist/` using Node's gzip imp
 
 ## Remaining work
 
-1. Extend timed lazy-regrowth browser coverage through host handoff; store-level regrowth/handoff is covered.
+1. Add another small functional gameplay increment while retaining the passing network regressions.
 2. Verify Pixal3D generation when its required clip-vision weights are available; retain the working TRELLIS.2 path.
 3. Add the planned Cloudflare edge-control, persistent edge storage, TURN credential, and governed CI/canary infrastructure only with the required human review.
 4. Keep the production download below the configured 3.5 MB gzip budget and the core renderer below 600 kB gzip.
 
 ## GitHub handoff
 
-Recent commits include `c077a98` (delayed old-host snapshot regression), `69c316c` (real-browser dropped-action retry and delayed snapshot coverage), and earlier verified gameplay handoffs through `fb13c49`; all were pushed to `main` through the repository-local Ed25519 SSH key under `.git/`. Private keys and tokens are not committed. See `ZED-STATIONARY-HANDOFF.md` for the push command and current baseline.
+Recent commits include `9bffc4d` (real-browser regrowth through host handoff), `69c316c` (dropped-action retry and delayed snapshot coverage), `c077a98` (delayed old-host snapshot regression), and earlier verified gameplay handoffs through `fb13c49`; all were pushed to `main` through the repository-local Ed25519 SSH key under `.git/`. Private keys and tokens are not committed. See `ZED-STATIONARY-HANDOFF.md` for the push command and current baseline.
 
 See `ZED-STATIONARY-HANDOFF.md` for the stationary-agent starting point, environment notes, validation commands, and next actions.
