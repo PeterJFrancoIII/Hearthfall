@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialWorld } from '../packages/core-engine/src/world';
-import { craftItem, gatherNode, placeStructure, regrowResources, RESOURCE_REGROWTH_SECONDS } from '../packages/core-engine/src/rules';
+import { canGatherNode, craftItem, gatherNode, placeStructure, regrowResources, RESOURCE_REGROWTH_SECONDS } from '../packages/core-engine/src/rules';
 import type { ResourceNode } from '../packages/core-engine/src/types';
 
 describe('survival rules', () => {
@@ -44,6 +44,17 @@ describe('survival rules', () => {
     expect(world.gathered[node.id]).toBeUndefined();
     expect(regrowResources(world, [node], 1_000 + RESOURCE_REGROWTH_SECONDS + 1)).toBe(false);
     expect(world.resourceRegrowth?.[node.id]).toBe(1_000 + RESOURCE_REGROWTH_SECONDS);
+  });
+
+  it('extends gathering reach only with the matching crafted tool', () => {
+    const world = createInitialWorld();
+    const node: ResourceNode = { id: 'tree-reach', kind: 'wood', x: 4, z: 0, amount: 4 };
+    expect(canGatherNode(world, node, 0, 0)).toBe(false);
+    world.inventory.items.axe = 1;
+    expect(canGatherNode(world, node, 0, 0)).toBe(true);
+    world.inventory.items.axe = 0;
+    world.inventory.items.pickaxe = 1;
+    expect(canGatherNode(world, node, 0, 0)).toBe(false);
   });
 
   it('crafts an axe and spends its exact cost', () => {

@@ -42,6 +42,20 @@ test('gathers wood, stone, and shard nodes through the browser controls', async 
   }
 });
 
+test('crafted tools extend gathering reach through the browser controls', async ({ page }) => {
+  await openGame(page);
+  const node = await page.evaluate(() => window.__hearthfallDebug?.resourceNodes().find((candidate) => candidate.kind === 'wood'));
+  if (!node) throw new Error('No wood node available for gathering reach test.');
+  await moveTo(page, { x: node.x - 3.5, z: node.z });
+  await page.keyboard.press('e');
+  expect((await snapshot(page)).gathered[node.id]).toBeUndefined();
+  await page.keyboard.press('c');
+  await page.locator('[data-item="axe"]').click();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('e');
+  expect((await snapshot(page)).gathered[node.id]).toBe(2);
+});
+
 test('crafts a Wayfarer Kit and boosts walking and running movement', async ({ page }) => {
   await openGame(page);
   await moveTo(page, { x: 0, z: 0 });

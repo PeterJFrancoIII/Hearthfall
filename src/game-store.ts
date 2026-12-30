@@ -1,5 +1,5 @@
 import { createInitialWorld, createResourceNodes, BOSS_POSITION } from '../packages/core-engine/src/world';
-import { gatherNode, placeStructure, craftItem, maintainNearbyStructure, regrowResources, snapPosition } from '../packages/core-engine/src/rules';
+import { canGatherNode, gatherNode, placeStructure, craftItem, maintainNearbyStructure, regrowResources, snapPosition } from '../packages/core-engine/src/rules';
 import { applyNewerSnapshot } from '../packages/core-engine/src/network';
 import type { AuthoritativeSnapshot, WorldAction, WorldActionResult } from '../packages/core-engine/src/network';
 
@@ -161,7 +161,7 @@ export class GameStore {
   gather(): void {
     const node = this.nearestNode();
     if (!node) return;
-    if (Math.hypot(node.x - this.world.player.x, node.z - this.world.player.z) > 3) {
+    if (!canGatherNode(this.world, node, this.world.player.x, this.world.player.z)) {
       this.message = 'Move closer to a resource node to gather.';
       this.emit();
       return;
@@ -443,7 +443,7 @@ export class GameStore {
     let result: WorldActionResult = { actionId: action.actionId ?? '', ok: false, message: 'Action could not be applied.' };
     if (action.kind === 'gather' && action.nodeId) {
       const node = this.nodes.find((candidate) => candidate.id === action.nodeId);
-      if (node && Math.hypot(node.x - actorPosition.x, node.z - actorPosition.z) <= 3) {
+      if (node && canGatherNode(this.world, node, actorPosition.x, actorPosition.z)) {
         result = { ...gatherNode(this.world, node), actionId: action.actionId ?? '' };
         this.message = result.message;
       } else {

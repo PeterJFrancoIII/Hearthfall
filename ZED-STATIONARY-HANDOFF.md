@@ -11,8 +11,8 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 ## Current baseline
 
 - The source prototype is implemented; it is not a finished production release.
-- Typecheck, **8 test files / 57 Vitest tests**, production build, and **12 Playwright tests** have passed across development, production, and multiplayer suites.
-- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Commits `639d2ec` (exactly-once shard actions) and `1107c68` (generated ally avatar) are pushed to `main`; `origin/main` is the current baseline.
+- Typecheck, **8 test files / 58 Vitest tests**, production build, and **13 Playwright tests** have passed across development, production, and multiplayer suites.
+- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Commits `639d2ec` (exactly-once shard actions), `1107c68` (generated ally avatar), and `caf1567` (verified handoff) are pushed to `main`; the current gathering increment is recorded below after its commit.
 - No Tier 3 infrastructure file is changed in the current increments.
 
 ## First actions for the stationary agent
@@ -62,7 +62,8 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 - `1c6b9d8`: native TRELLIS.2 Watch Turret GLB, appended building/save ID, renderer integration, immediate combat activation, and persistence coverage.
 - `639d2ec`: request-only host-authoritative actions, action IDs/retries/results, exact multiplayer browser assertions, and newest-snapshot host handoff. Verified with **57 Vitest tests**, **12 Playwright tests**, typecheck, and production build.
 - `1107c68`: Wayfarer Ally 2D concept and TRELLIS.2 GLB, remote-avatar 3D rendering with sprite fallback, and model lifecycle browser assertions. Full gate passed: typecheck, **57 Vitest tests**, **12 Playwright tests**, and production build.
-- Final production gzip: **2,224.15 kB / 2,224,150 bytes total** and **251.55 kB / 251,552 bytes initial renderer**, within the 3,500/600 kB budgets. PWA precache contains 13 entries.
+- Current uncommitted increment: crafted matching tools extend gathering reach from 3 to 4 world units for local and remote host-authoritative gathering, with a new browser regression. Full gate passed: typecheck, **58 Vitest tests**, **13 Playwright tests**, and production build. Commit and push are recorded after completion.
+- Final production gzip: **2,224.20 kB / 2,224,199 bytes total** and **251.60 kB / 251,602 bytes initial renderer**, within the 3,500/600 kB budgets. PWA precache contains 13 entries.
 - Push with:
 
   ```text

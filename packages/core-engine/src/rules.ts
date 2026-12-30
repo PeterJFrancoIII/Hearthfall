@@ -38,6 +38,15 @@ export function craftItem(world: WorldState, itemId: ItemId): ActionResult {
   return { ok: true, message: `${item.name} crafted.` };
 }
 
+export function canGatherNode(world: WorldState, node: ResourceNode, x: number, z: number): boolean {
+  const hasMatchingTool = node.kind === 'wood'
+    ? (world.inventory.items.axe ?? 0) > 0
+    : node.kind === 'stone'
+      ? (world.inventory.items.pickaxe ?? 0) > 0
+      : false;
+  return Math.hypot(node.x - x, node.z - z) <= (hasMatchingTool ? 4 : 3);
+}
+
 export function gatherNode(world: WorldState, node: ResourceNode): ActionResult {
   regrowResources(world, [node]);
   const remaining = world.gathered[node.id] ?? 0;

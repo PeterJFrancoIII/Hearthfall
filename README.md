@@ -16,7 +16,7 @@ Open the URL printed by Vite (normally `http://localhost:5173`). Use `cmd /c` be
 ## Controls
 
 - **WASD / arrow keys:** move; hold **Shift** to run.
-- **E:** gather the nearest resource node.
+- **E:** gather the nearest resource node; a crafted matching axe or pickaxe extends gathering reach.
 - **C:** craft tools, gear, a turret, ward, or traversal kit.
 - **B:** open the building palette; choose a primitive, then click **Place selected** or press **Enter**.
 - **F / Q:** strike or parry near the Mist Warden in the western mist ruins.
