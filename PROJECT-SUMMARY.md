@@ -6,13 +6,13 @@ Hearthfall is a web-first, player-guided survival-crafting prototype based on `0
 
 The prototype includes:
 
-- A Three.js/WebGL-rendered coast and Mist Ruin boss zone with generated Wayfarer, Mist Warden, and Hearth Core GLBs.
-- WASD/arrow movement, with a lazily loaded Rapier physics module and a fallback movement path.
-- Gathering wood, stone, and shards with five-minute lazy resource regrowth; six craftable items; seven building primitives.
+- A Three.js/WebGL-rendered coast and Mist Ruin boss zone with generated Wayfarer, Mist Warden, Hearth Core, and Watch Turret GLBs.
+- WASD/arrow movement, with a lazily loaded Rapier physics module and a fallback movement path. The Wayfarer Kit grants a persistent 25% movement boost.
+- Gathering wood, stone, and shards with five-minute lazy resource regrowth; six craftable items; eight building primitives.
 - Snap-grid building anchored to a Hearth Core, structure maintenance, lazy three-stage decay, and blueprint vaulting.
 - Persistent local saves using OPFS, IndexedDB, and localStorage fallbacks.
-- A dual-path Mist Warden encounter: crafted gear/turret or three timed parries.
-- A Trystero host/join prototype with peer presence, positions, actions, snapshots, and deterministic host election.
+- A dual-path Mist Warden encounter: crafted gear, carried or placed turret, or three timed parries.
+- A Trystero host/join prototype with peer presence, positions, actions, snapshots, deterministic host election, and authoritative state preservation through host handoff.
 - A local Wish Forge with sanitized player prose, deterministic feature extraction/scoring, and quadratic voting.
 - A PWA manifest and generated service worker through `vite-plugin-pwa`.
 
@@ -51,32 +51,34 @@ Tier 3 files (`constitution.json`, `packages/economy/`, `infra/`, and `.github/w
 
 The local Asset Forge bridge is outside this game directory at `D:\Local_LLMs\ASUS G18 Local LLM 12.19.26\LLM-Stack\mcp\asset_forge_mcp.py`. Existing artifacts under `tests/asset-forge-output/` show successful 2D PNG and five-map PBR generation. A direct ComfyUI object-info request returned HTTP 200.
 
-The external Asset Forge bridge remains a separate integration. The game includes a native ComfyUI generation script at `scripts/generate_3d_assets.py` and three generated GLB assets in `public/models/`. The renderer loads those assets with `GLTFLoader`, normalizes and aligns them, and supplies fallbacks when loading fails. See `scripts/3D-ASSET-GENERATION.md` for generation and verification details. Pixal3D remains unverified because its required clip-vision weights are unavailable.
+The external Asset Forge bridge remains a separate integration. The game includes a native ComfyUI generation script at `scripts/generate_3d_assets.py` and four generated GLB assets in `public/models/`. The renderer loads those assets with `GLTFLoader`, normalizes and aligns them, and supplies fallbacks when loading fails. See `scripts/3D-ASSET-GENERATION.md` for generation and verification details. Pixal3D remains unverified because its required clip-vision weights are unavailable.
 
 ## Verified baseline
 
 The following checks were run successfully in the current worktree:
 
 - `npm run typecheck`: passed, including Playwright configuration and tests.
-- `npm test`: **8 test files, 42 tests passed** (Playwright is excluded through `vitest.config.ts`).
-- `npm run build`: passed; PWA generated 11 precache entries. The build retains Vite's large-chunk warning for the lazy physics module.
-- `npm run test:browser`: **8 tests passed**, covering GLB loading, first-frame rendering, resource gathering/regrowth, all seven building primitives, persistence, both boss victory paths, Wish Forge submit/vote, and mobile rendering.
-- `npm run test:browser:production`: **1 test passed**, including a service-worker-controlled offline reload.
-- `npm run test:browser:multiplayer -- --output=test-results/multiplayer-final --workers=1`: **1 test passed** in two real browser contexts; peer presence, replicated gathering, and departure were observed.
+- `npm run typecheck`: passed, including Playwright configuration and tests.
+- `npm test`: **8 test files, 51 tests passed** (Playwright is excluded through `vitest.config.ts`).
+- `npm run build`: passed; PWA generated 12 precache entries. The build retains Vite's large-chunk warning for the lazy physics module.
+- Development Playwright: **9 tests passed**, covering four GLB assets, first-frame rendering, Wayfarer traversal, resource gathering/regrowth, all eight building primitives, persistence, both boss victory paths, Wish Forge submit/vote, and mobile rendering.
+- Production Playwright: **1 test passed**, including a service-worker-controlled offline reload.
+- Multiplayer Playwright: **2 tests passed** in real browser contexts, including three-peer gathering, late-peer promotion, original-host departure, and shared-state convergence.
 
-The production budget check measures every file in `dist/` using Node's gzip implementation. The latest verified build is **2,056.56 kB gzip (2,056,563 bytes)** against the **3,500 kB** budget, with a **249.66 kB gzip (249,658 bytes)** initial renderer subset against the **600 kB** budget. These measurements are reproducible with `npm run budget:production` after a build.
+The production budget check measures every file in `dist/` using Node's gzip implementation. The latest verified build is **2,138.19 kB gzip (2,138,188 bytes)** against the **3,500 kB** budget, with a **250.43 kB gzip (250,432 bytes)** initial renderer subset against the **600 kB** budget. These measurements are reproducible with `npm run budget:production` after a build.
 
 `dist/`, `node_modules/`, `test-results/`, and Playwright reports are generated and excluded from source control.
 
 ## Remaining work
 
-1. Extend multiplayer coverage for late join, host migration, duplicate actions, prediction convergence, reconnects, and remote avatar lifecycle.
-2. Verify Pixal3D generation when its required clip-vision weights are available; retain the working TRELLIS.2 path.
-3. Add the planned Cloudflare edge-control, persistent edge storage, TURN credential, and governed CI/canary infrastructure only with the required human review.
-4. Keep the production download below the configured 3.5 MB gzip budget and the core renderer below 600 kB gzip.
+1. Extend multiplayer coverage for duplicate actions, prediction convergence, reconnects, and remote avatar lifecycle; retain the new late-join and host-migration regressions.
+2. Exercise a placed Watch Turret victory in the browser; its immediate activation is covered by unit tests, and asset placement/persistence is covered by Playwright.
+3. Verify Pixal3D generation when its required clip-vision weights are available; retain the working TRELLIS.2 path.
+4. Add the planned Cloudflare edge-control, persistent edge storage, TURN credential, and governed CI/canary infrastructure only with the required human review.
+5. Keep the production download below the configured 3.5 MB gzip budget and the core renderer below 600 kB gzip.
 
 ## GitHub handoff
 
-The browser gameplay and production QA increment was pushed to `main` as `29a1220`. A repository-local Ed25519 SSH key under `.git/` was registered with GitHub for pushes; private keys and tokens are not committed. The regrowth increment is prepared separately.
+The latest local commits are `2e0a861` (Wayfarer traversal), `0b4d892` (host handoff), and `1c6b9d8` (Watch Turret). The repository-local Ed25519 SSH key under `.git/` is registered with GitHub for pushes; private keys and tokens are not committed. See `ZED-STATIONARY-HANDOFF.md` for the push command and current baseline.
 
 See `ZED-STATIONARY-HANDOFF.md` for the stationary-agent starting point, environment notes, validation commands, and next actions.
