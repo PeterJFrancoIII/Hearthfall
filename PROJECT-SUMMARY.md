@@ -8,7 +8,7 @@ The prototype includes:
 
 - A Three.js/WebGL-rendered coast and Mist Ruin boss zone with generated Wayfarer, Mist Warden, and Hearth Core GLBs.
 - WASD/arrow movement, with a lazily loaded Rapier physics module and a fallback movement path.
-- Gathering wood, stone, and shards; six craftable items; seven building primitives.
+- Gathering wood, stone, and shards with five-minute lazy resource regrowth; six craftable items; seven building primitives.
 - Snap-grid building anchored to a Hearth Core, structure maintenance, lazy three-stage decay, and blueprint vaulting.
 - Persistent local saves using OPFS, IndexedDB, and localStorage fallbacks.
 - A dual-path Mist Warden encounter: crafted gear/turret or three timed parries.
@@ -58,13 +58,13 @@ The external Asset Forge bridge remains a separate integration. The game include
 The following checks were run successfully in the current worktree:
 
 - `npm run typecheck`: passed, including Playwright configuration and tests.
-- `npm test`: **8 test files, 39 tests passed** (Playwright is excluded through `vitest.config.ts`).
+- `npm test`: **8 test files, 42 tests passed** (Playwright is excluded through `vitest.config.ts`).
 - `npm run build`: passed; PWA generated 11 precache entries. The build retains Vite's large-chunk warning for the lazy physics module.
-- `npm run test:browser`: **7 tests passed**, covering GLB loading, first-frame rendering, all resource kinds, all seven building primitives, persistence, both boss victory paths, Wish Forge submit/vote, and mobile rendering.
+- `npm run test:browser`: **8 tests passed**, covering GLB loading, first-frame rendering, resource gathering/regrowth, all seven building primitives, persistence, both boss victory paths, Wish Forge submit/vote, and mobile rendering.
 - `npm run test:browser:production`: **1 test passed**, including a service-worker-controlled offline reload.
 - `npm run test:browser:multiplayer -- --output=test-results/multiplayer-final --workers=1`: **1 test passed** in two real browser contexts; peer presence, replicated gathering, and departure were observed.
 
-The production budget check measures every file in `dist/` using Node's gzip implementation. Complete `dist` output is **2,056.27 kB gzip (2,056,271 bytes)** against the **3,500 kB** budget. The initial HTML/entry JS/CSS/PWA metadata subset is **249.37 kB gzip (249,366 bytes)** against the **600 kB** renderer budget. The lazy physics chunk is **1,649.86 kB gzip** and is not part of the initial renderer subtotal. These measurements are reproducible with `npm run budget:production` after a build.
+The production budget check measures every file in `dist/` using Node's gzip implementation. The latest verified build is **2,056.56 kB gzip (2,056,563 bytes)** against the **3,500 kB** budget, with a **249.66 kB gzip (249,658 bytes)** initial renderer subset against the **600 kB** budget. These measurements are reproducible with `npm run budget:production` after a build.
 
 `dist/`, `node_modules/`, `test-results/`, and Playwright reports are generated and excluded from source control.
 
@@ -76,5 +76,7 @@ The production budget check measures every file in `dist/` using Node's gzip imp
 4. Keep the production download below the configured 3.5 MB gzip budget and the core renderer below 600 kB gzip.
 
 ## GitHub handoff
+
+The browser gameplay and production QA increment was pushed to `main` as `29a1220`. A repository-local Ed25519 SSH key under `.git/` was registered with GitHub for pushes; private keys and tokens are not committed. The regrowth increment is prepared separately.
 
 See `ZED-STATIONARY-HANDOFF.md` for the stationary-agent starting point, environment notes, validation commands, and next actions.

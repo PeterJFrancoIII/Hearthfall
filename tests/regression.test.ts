@@ -28,6 +28,14 @@ describe('review regressions', () => {
     expect(migrated.boss.health).toBe(18);
   });
 
+  it('migrates saves without regrowth metadata without losing gathered state', () => {
+    const world = createInitialWorld();
+    world.gathered['node-0'] = 1;
+    const migrated = migrateSave({ ...world, resourceRegrowth: undefined });
+    expect(migrated.gathered['node-0']).toBe(1);
+    expect(migrated.resourceRegrowth).toEqual({});
+  });
+
   it('allows a player with earned credits to vote before three hours', () => {
     expect(canCastVote(15 * 60, 1, 1)).toBe(true);
     expect(canCastVote(15 * 60, 0, 1)).toBe(false);

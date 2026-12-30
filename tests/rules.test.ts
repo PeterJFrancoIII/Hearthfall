@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialWorld } from '../packages/core-engine/src/world';
-import { craftItem, gatherNode, placeStructure } from '../packages/core-engine/src/rules';
+import { craftItem, gatherNode, placeStructure, regrowResources, RESOURCE_REGROWTH_SECONDS } from '../packages/core-engine/src/rules';
 import type { ResourceNode } from '../packages/core-engine/src/types';
 
 describe('survival rules', () => {
@@ -22,6 +22,28 @@ describe('survival rules', () => {
     expect(gatherNode(world, node).ok).toBe(false);
     expect(world.inventory.wood).toBe(11);
     expect(world.gathered[node.id]).toBe(3);
+  });
+
+  it('regrows an exhausted node on a later gather attempt', () => {
+    const world = createInitialWorld();
+    const node: ResourceNode = { id: 'tree-1', kind: 'wood', x: 2, z: 2, amount: 1 };
+    expect(gatherNode(world, node).ok).toBe(true);
+    world.resourceRegrowth = { [node.id]: Date.now() / 1000 - RESOURCE_REGROWTH_SECONDS };
+    expect(gatherNode(world, node).ok).toBe(true);
+    expect(world.gathered[node.id]).toBe(1);
+  });
+
+  it('regrows exhausted nodes after the regrowth interval', () => {
+    const world = createInitialWorld();
+    const node: ResourceNode = { id: 'tree-1', kind: 'wood', x: 2, z: 2, amount: 2 };
+    world.gathered[node.id] = node.amount;
+    world.resourceRegrowth = { [node.id]: 1_000 };
+    expect(regrowResources(world, [node], 1_000 + RESOURCE_REGROWTH_SECONDS - 1)).toBe(false);
+    expect(world.gathered[node.id]).toBe(node.amount);
+    expect(regrowResources(world, [node], 1_000 + RESOURCE_REGROWTH_SECONDS)).toBe(true);
+    expect(world.gathered[node.id]).toBeUndefined();
+    expect(regrowResources(world, [node], 1_000 + RESOURCE_REGROWTH_SECONDS + 1)).toBe(false);
+    expect(world.resourceRegrowth?.[node.id]).toBe(1_000 + RESOURCE_REGROWTH_SECONDS);
   });
 
   it('crafts an axe and spends its exact cost', () => {

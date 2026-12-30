@@ -63,6 +63,7 @@ export interface WorldState {
   vault: VaultEntry[];
   boss: BossProgress;
   gathered: Record<string, number>;
+  resourceRegrowth?: Record<string, number>;
 }
 
 export interface ResourceNode {

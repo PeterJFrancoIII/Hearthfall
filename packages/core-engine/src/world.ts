@@ -39,6 +39,7 @@ export function createInitialWorld(seed = 0x48ea47): WorldState {
     vault: [],
     boss: { defeated: false, health: 18, parries: 0 },
     gathered: {},
+    resourceRegrowth: {},
   };
 }
 

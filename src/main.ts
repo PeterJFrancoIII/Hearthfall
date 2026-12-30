@@ -2,7 +2,7 @@ import './style.css';
 import { GameRenderer } from '../packages/core-engine/src/renderer';
 import { game } from './game-store';
 import { updateHud, updateMovement } from './ui';
-import { snapPosition } from '../packages/core-engine/src/rules';
+import { RESOURCE_REGROWTH_SECONDS, regrowResources, snapPosition } from '../packages/core-engine/src/rules';
 import type { ResourceNode, WorldState } from '../packages/core-engine/src/types';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game-canvas');
@@ -38,6 +38,7 @@ declare global {
       modelBounds: () => Readonly<Record<string, readonly number[] | undefined>>;
       advancePlaytime: (seconds: number) => void;
       persist: () => Promise<void>;
+      regrow: (nodeId: string, nowSeconds?: number) => boolean;
       snapshot: () => WorldState;
     };
   }
@@ -62,6 +63,14 @@ if (new URLSearchParams(window.location.search).has('debug')) {
       game.emitForDebug();
     },
     persist: () => game.persist(),
+    regrow: (nodeId, nowSeconds = Date.now() / 1000) => {
+      const node = game.nodes.find((candidate) => candidate.id === nodeId);
+      if (!node) return false;
+      game.world.gathered[nodeId] = node.amount;
+      game.world.resourceRegrowth ??= {};
+      game.world.resourceRegrowth[nodeId] = nowSeconds - RESOURCE_REGROWTH_SECONDS;
+      return regrowResources(game.world, game.nodes, nowSeconds);
+    },
     snapshot: () => structuredClone(game.world),
   };
 }

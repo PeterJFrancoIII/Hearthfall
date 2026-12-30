@@ -70,6 +70,7 @@ export function migrateSave(input: unknown): WorldState {
   const boss = isRecord(candidate.boss) ? candidate.boss : {};
   const vault = Array.isArray(candidate.vault) ? candidate.vault : [];
   const gathered = isRecord(candidate.gathered) ? candidate.gathered : {};
+  const resourceRegrowth = isRecord(candidate.resourceRegrowth) ? candidate.resourceRegrowth : {};
   const items = isRecord(inventory.items) ? inventory.items : {};
   const structures = Array.isArray(candidate.structures) ? candidate.structures : base.structures;
   return {
@@ -81,6 +82,7 @@ export function migrateSave(input: unknown): WorldState {
     boss: { ...base.boss, ...boss },
     vault,
     gathered,
+    resourceRegrowth,
     structures,
   } as WorldState;
 }

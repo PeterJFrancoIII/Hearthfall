@@ -13,7 +13,7 @@ Set `PLAYWRIGHT_BASE_URL` to test another development server. Production uses `h
 ## Automated coverage
 
 - `smoke.spec.ts`: GLB responses and bounds, first-frame rendering, crafting/building, exact save/reload state, automatic active-playtime display, and mobile viewport rendering.
-- `gameplay.spec.ts`: wood, stone, and shard gathering; all seven building primitives and persistence; crafted-gear and three-parry Mist Warden defeat after reload; Wish Forge unlock, sanitized submission, voting, and persistence.
+- `gameplay.spec.ts`: wood, stone, and shard gathering; resource regrowth; all seven building primitives and persistence; crafted-gear and three-parry Mist Warden defeat after reload; Wish Forge unlock, sanitized submission, voting, and persistence.
 - `production.spec.ts`: service-worker registration and an offline production reload.
 - `multiplayer.spec.ts`: two real browser contexts, WebRTC peer presence, replicated gathering, and remote departure.
 

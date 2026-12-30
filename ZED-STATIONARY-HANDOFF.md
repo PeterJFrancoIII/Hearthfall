@@ -11,8 +11,8 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 ## Current baseline
 
 - The source prototype is implemented; it is not a finished production release.
-- Typecheck, **8 test files / 39 Vitest tests**, production build, and **9 Playwright tests** have passed across development, production, and multiplayer suites.
-- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Use the repository remote and commit history as the source of truth after upload.
+- Typecheck, **8 test files / 42 Vitest tests**, production build, and **10 Playwright tests** have passed across development, production, and multiplayer suites with resource regrowth.
+- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Commit `29a1220` is pushed to `main`; subsequent regrowth work is committed separately.
 - No Tier 3 infrastructure file is changed in the browser-gameplay increment.
 
 ## First actions for the stationary agent
@@ -33,13 +33,14 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 3. Start the human-test app with `HEARTHFALL-HUMAN-TEST.bat` or `cmd /c "npm run dev"`, then open the Vite URL.
 4. Address the highest-value remaining work in this order:
    - Multiplayer late-join, host migration, reconnect, and remote avatar lifecycle coverage.
+   - Extend regrowth QA to verify host-authoritative replication and save/reload timing.
    - Verify Pixal3D generation when its required clip-vision weights are available; the TRELLIS.2 path is already generated and integrated.
    - Human-reviewed Cloudflare infrastructure and canary rollout work.
 
 ## Known issues and constraints
 
 - The terminal wrapper on this Windows workstation has intermittently returned exit code 255, truncated output, or terminated background processes. Prefer bounded commands and capture output to files when necessary. PowerShell profiles may print an unrelated `conda` error; use `cmd.exe /d /s /c` for project commands.
-- GitHub CLI previously reported invalid saved credentials for `PeterJFrancoIII`. Do not print or commit tokens. Re-authenticate with `gh auth login --web` if push authentication is still required.
+- GitHub CLI authentication works, but its OAuth token cannot update `.github/workflows/ci.yml` without `workflow` scope. SSH push authentication works through the repository-local `.git/hearthfall-github` key registered as `Hearthfall development agent`; do not print or commit private keys or tokens.
 - The two-context WebRTC smoke test now passes, but multiplayer late join, host migration, duplicate actions, prediction convergence, reconnects, and avatar lifecycle still need dedicated browser QA.
 - The external Asset Forge bridge remains a stub. The game has its own native ComfyUI script in `scripts/generate_3d_assets.py` and three verified GLB assets in `public/models/`; see `scripts/3D-ASSET-GENERATION.md`.
 - The current renderer is Three.js/WebGL with lazy Rapier physics. The framework's full WebGPU/ECS/Cloudflare vision remains future work.

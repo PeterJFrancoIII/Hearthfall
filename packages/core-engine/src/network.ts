@@ -25,7 +25,7 @@ export interface WorldAction {
   rotation?: number;
 }
 
-export type AuthoritativeSnapshot = Pick<WorldState, 'inventory' | 'structures' | 'vault' | 'boss' | 'gathered'> & {
+export type AuthoritativeSnapshot = Pick<WorldState, 'inventory' | 'structures' | 'vault' | 'boss' | 'gathered' | 'resourceRegrowth'> & {
   revision: number;
 };
 
@@ -77,6 +77,7 @@ const snapshotSchema = z.object({
     parries: z.number().int().nonnegative(),
   }),
   gathered: z.record(z.string(), z.number().int().nonnegative()),
+  resourceRegrowth: z.record(z.string(), z.number().nonnegative()).optional().catch({}),
 });
 const presenceSchema = z.object({
   hostId: z.string().min(1),
@@ -184,6 +185,7 @@ export function createAuthoritativeSnapshot(world: WorldState, revision: number)
     vault: world.vault.map((entry) => ({ ...entry })),
     boss: { ...world.boss },
     gathered: { ...world.gathered },
+    resourceRegrowth: world.resourceRegrowth ? { ...world.resourceRegrowth } : undefined,
   };
 }
 
@@ -195,6 +197,9 @@ export function mergeAuthoritativeSnapshot(world: WorldState, snapshot: Authorit
     vault: snapshot.vault.map((entry) => ({ ...entry })),
     boss: { ...snapshot.boss },
     gathered: { ...snapshot.gathered },
+    resourceRegrowth: snapshot.resourceRegrowth
+      ? { ...snapshot.resourceRegrowth }
+      : world.resourceRegrowth ? { ...world.resourceRegrowth } : undefined,
   };
 }
 

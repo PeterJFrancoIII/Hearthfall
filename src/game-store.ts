@@ -1,5 +1,5 @@
 import { createInitialWorld, createResourceNodes, BOSS_POSITION } from '../packages/core-engine/src/world';
-import { gatherNode, placeStructure, craftItem, maintainNearbyStructure, snapPosition } from '../packages/core-engine/src/rules';
+import { gatherNode, placeStructure, craftItem, maintainNearbyStructure, regrowResources, snapPosition } from '../packages/core-engine/src/rules';
 import { applyNewerSnapshot } from '../packages/core-engine/src/network';
 import type { AuthoritativeSnapshot, WorldAction } from '../packages/core-engine/src/network';
 
@@ -12,7 +12,6 @@ import { canCastVote, createProposal, quadraticVoteCost, sanitizePlayerInput } f
 import type { Proposal } from '../packages/core-engine/src/wish-forge';
 import { items, structures } from '../packages/content-packs/content';
 import { ShardConnection, createPeerId } from '../packages/core-engine/src/network';
-
 
 export type Panel = 'craft' | 'build' | 'wish' | 'help' | null;
 export type Listener = () => void;
@@ -39,6 +38,7 @@ export class GameStore {
   private lastFrame = 0;
   private lastSaveAt = 0;
   private lastNetworkAt = 0;
+  private lastRegrowthAt = 0;
   private lastVoiceCreditHour = 0;
   private lastWorldRevision = 0;
   private started = false;
@@ -105,6 +105,15 @@ export class GameStore {
     this.world.player.health = this.encounter.playerHealth;
     for (const event of events) this.handleCombatEvent(event);
     if (events.length > 0) this.emit();
+    if (now - this.lastRegrowthAt > 1000) {
+      this.lastRegrowthAt = now;
+      if (!this.connection.connected || this.connection.isHost) {
+        if (regrowResources(this.world, this.nodes)) {
+          this.emit();
+          void this.persist();
+        }
+      }
+    }
     if (now - this.lastSaveAt > 5000) {
       this.lastSaveAt = now;
       void this.persist();

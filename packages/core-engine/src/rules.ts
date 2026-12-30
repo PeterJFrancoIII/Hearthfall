@@ -1,6 +1,23 @@
 import { itemById, structureById } from '../../content-packs/content';
-import { HEARTH_POSITION } from './world';
 import type { ActionResult, ItemId, PlaceInput, ResourceNode, Structure, WorldState } from './types';
+import { createResourceNodes, HEARTH_POSITION } from './world';
+
+export const RESOURCE_REGROWTH_SECONDS = 5 * 60;
+
+export function regrowResources(world: WorldState, nodes: readonly ResourceNode[] = createResourceNodes(world.seed), nowSeconds = Date.now() / 1000): boolean {
+  world.resourceRegrowth ??= {};
+  let changed = false;
+  for (const node of nodes) {
+    const gathered = world.gathered[node.id] ?? 0;
+    if (gathered < node.amount) continue;
+    const lastGatheredAt = world.resourceRegrowth[node.id] ?? 0;
+    if (nowSeconds - lastGatheredAt < RESOURCE_REGROWTH_SECONDS) continue;
+    delete world.gathered[node.id];
+    world.resourceRegrowth[node.id] = nowSeconds;
+    changed = true;
+  }
+  return changed;
+}
 
 export function canAfford(world: WorldState, cost: { wood: number; stone: number; shard: number }): boolean {
   return world.inventory.wood >= cost.wood && world.inventory.stone >= cost.stone && world.inventory.shard >= cost.shard;
@@ -22,6 +39,7 @@ export function craftItem(world: WorldState, itemId: ItemId): ActionResult {
 }
 
 export function gatherNode(world: WorldState, node: ResourceNode): ActionResult {
+  regrowResources(world, [node]);
   const remaining = world.gathered[node.id] ?? 0;
   if (remaining >= node.amount) return { ok: false, message: 'This node is already gathered.' };
   const hasTool = node.kind === 'wood'
@@ -33,6 +51,8 @@ export function gatherNode(world: WorldState, node: ResourceNode): ActionResult 
   if (amount <= 0) return { ok: false, message: 'This node is already gathered.' };
   world.inventory[node.kind] += amount;
   world.gathered[node.id] = remaining + amount;
+  world.resourceRegrowth ??= {};
+  world.resourceRegrowth[node.id] = Date.now() / 1000;
   return { ok: true, message: `+${amount} ${node.kind}` };
 }
 

@@ -42,6 +42,17 @@ test('gathers wood, stone, and shard nodes through the browser controls', async 
   }
 });
 
+test('regrows an exhausted resource node in the browser', async ({ page }) => {
+  await openGame(page);
+  const node = await page.evaluate(() => window.__hearthfallDebug?.resourceNodes()[0]);
+  if (!node) throw new Error('No resource node available for regrowth test.');
+  await moveTo(page, node);
+  for (let press = 0; press < node.amount; press += 1) await page.keyboard.press('e');
+  expect((await snapshot(page)).gathered[node.id]).toBe(node.amount);
+  expect(await page.evaluate((id) => window.__hearthfallDebug?.regrow(id), node.id)).toBe(true);
+  await expect.poll(() => page.evaluate((id) => window.__hearthfallDebug?.snapshot().gathered[id], node.id)).toBeUndefined();
+});
+
 test('places and persists every building primitive', async ({ page }) => {
   await openGame(page);
   const nodes = await page.evaluate(() => window.__hearthfallDebug?.resourceNodes() ?? []);
@@ -93,11 +104,12 @@ test('persists a three-parry boss victory', async ({ page }) => {
   await openGame(page);
   await moveTo(page, { x: -18, z: -17 });
   for (let parry = 0; parry < 3; parry += 1) {
-    await expect.poll(() => page.evaluate(() => {
+    await page.waitForFunction(() => {
       const combat = window.__hearthfallDebug?.combat();
-      return combat?.phase === 'telegraph' && combat.telegraphRemaining <= 0.3;
-    })).toBe(true);
-    await page.keyboard.press('q');
+      if (combat?.phase !== 'telegraph' || combat.telegraphRemaining > 0.3) return false;
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'q' }));
+      return true;
+    });
     await expect.poll(() => page.evaluate(() => window.__hearthfallDebug?.snapshot().boss.parries)).toBe(parry + 1);
   }
   await expect.poll(() => page.evaluate(() => window.__hearthfallDebug?.snapshot().boss.defeated)).toBe(true);
