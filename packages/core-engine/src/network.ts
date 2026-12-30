@@ -1,4 +1,4 @@
-import { joinRoom } from 'trystero';
+import { clearUserIdentity, joinRoom } from 'trystero';
 import type { DataPayload, MessageAction, Room } from 'trystero';
 import { z } from 'zod';
 import type { BuildingType, ItemId, WorldState } from './types';
@@ -280,7 +280,10 @@ export class ShardConnection {
   }
 
   async connect(roomId: string, peerId: string, onMessage: (message: PeerMessage) => void): Promise<void> {
+    const previousRoom = this.room;
     this.leave();
+    if (previousRoom) await previousRoom.leave();
+    await clearUserIdentity('hearthfall-shard-v1');
 
     this.peerId = peerId;
     this.election = new HostElection(peerId);

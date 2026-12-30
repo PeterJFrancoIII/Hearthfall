@@ -186,3 +186,86 @@ test('three browser contexts converge through host promotion and departure', asy
     await Promise.all(contexts.map((context) => context.close()));
   }
 });
+
+test('a guest leaving and rejoining preserves shared state with one elected host', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const contexts = await Promise.all([browser.newContext(), browser.newContext()]);
+  const pages = await Promise.all(contexts.map((context) => context.newPage()));
+  const room = `QA${Date.now().toString().slice(-8)}`;
+  try {
+    for (const page of pages) {
+      await page.goto(baseUrl.href);
+      await expect(page.locator('body')).toHaveClass(/\bready\b/);
+      await page.locator('#room-code').fill(room);
+    }
+    for (const page of pages) {
+      await page.locator('#shard-button').click();
+      await expect(page.locator('#shard-button')).toHaveText('LEAVE', { timeout: 60_000 });
+    }
+    for (const page of pages) {
+      await expect(page.locator('#peer-status')).toContainText('2/8', { timeout: 60_000 });
+    }
+    await expect.poll(async () => {
+      const hostIds = await Promise.all(pages.map((page) => page.evaluate(() => window.__hearthfallDebug?.hostId())));
+      const hostFlags = await Promise.all(pages.map((page) => page.evaluate(() => window.__hearthfallDebug?.isHost())));
+      return new Set(hostIds).size === 1 && hostFlags.filter(Boolean).length === 1;
+    }).toBe(true);
+    const hostFlags = await Promise.all(pages.map((page) => page.evaluate(() => window.__hearthfallDebug?.isHost())));
+    const hostIndex = hostFlags.findIndex(Boolean);
+    const host = pages[hostIndex];
+    const guest = pages[hostIndex === 0 ? 1 : 0];
+    if (!host || !guest) throw new Error('No elected host and guest available for shard rejoin.');
+
+    const node = await guest.evaluate(() => window.__hearthfallDebug?.resourceNodes().find((candidate) => candidate.kind === 'wood'));
+    if (!node) throw new Error('No wood resource node available for shard rejoin.');
+    await guest.evaluate((target) => window.__hearthfallDebug?.moveTo(target), node);
+    await expect.poll(() => host.evaluate(() => window.__hearthfallDebug?.remoteAvatarCount())).toBe(1);
+    const before = await host.evaluate((nodeId) => {
+      const snapshot = window.__hearthfallDebug?.snapshot();
+      return { wood: snapshot?.inventory.wood, gathered: snapshot?.gathered[nodeId] ?? 0 };
+    }, node.id);
+    if (before.wood === undefined) throw new Error('Missing initial wood inventory.');
+    const expected = { wood: before.wood + 1, gathered: before.gathered + 1 };
+    await guest.locator('[data-action="gather"]').click();
+    const readGather = (page: typeof host) => page.evaluate((nodeId) => {
+      const snapshot = window.__hearthfallDebug?.snapshot();
+      return { wood: snapshot?.inventory.wood, gathered: snapshot?.gathered[nodeId] };
+    }, node.id);
+    for (const page of pages) await expect.poll(() => readGather(page)).toEqual(expected);
+
+    const readSharedState = (page: typeof host) => page.evaluate(() => {
+      const snapshot = window.__hearthfallDebug?.snapshot();
+      if (!snapshot) throw new Error('Missing shared world state.');
+      return {
+        inventory: snapshot.inventory,
+        structures: snapshot.structures,
+        vault: snapshot.vault,
+        boss: snapshot.boss,
+        gathered: snapshot.gathered,
+        resourceRegrowth: snapshot.resourceRegrowth,
+      };
+    });
+    const sharedState = await readSharedState(host);
+    await expect.poll(() => readSharedState(guest)).toEqual(sharedState);
+
+    await guest.locator('#shard-button').click();
+    await expect(guest.locator('#shard-button')).toHaveText('HOST / JOIN');
+    await expect(host.locator('#peer-status')).toContainText('1/8', { timeout: 60_000 });
+    await guest.locator('#room-code').fill(room);
+    await guest.locator('#shard-button').click();
+    await expect(guest.locator('#shard-button')).toHaveText('LEAVE', { timeout: 60_000 });
+
+    for (const page of pages) {
+      await expect(page.locator('#peer-status')).toContainText('2/8', { timeout: 60_000 });
+    }
+    await expect.poll(async () => {
+      const hostIds = await Promise.all(pages.map((page) => page.evaluate(() => window.__hearthfallDebug?.hostId())));
+      const hostFlags = await Promise.all(pages.map((page) => page.evaluate(() => window.__hearthfallDebug?.isHost())));
+      return new Set(hostIds).size === 1 && hostFlags.filter(Boolean).length === 1;
+    }).toBe(true);
+    await expect.poll(() => readSharedState(host)).toEqual(sharedState);
+    await expect.poll(() => readSharedState(guest)).toEqual(sharedState);
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
+  }
+});

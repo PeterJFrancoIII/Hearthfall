@@ -15,7 +15,7 @@ import { createInitialWorld, createResourceNodes } from '../packages/core-engine
 import { gatherNode, RESOURCE_REGROWTH_SECONDS } from '../packages/core-engine/src/rules';
 import { GameStore } from '../src/game-store';
 
-vi.mock('trystero', () => ({ joinRoom: vi.fn() }));
+vi.mock('trystero', () => ({ clearUserIdentity: vi.fn().mockResolvedValue(undefined), joinRoom: vi.fn() }));
 
 type MessageHandler = (data: unknown, context: { peerId: string }) => void;
 type SentMessage = { message: PeerMessage; target?: string };
