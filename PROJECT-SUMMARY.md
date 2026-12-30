@@ -71,13 +71,13 @@ The production budget check measures every file in `dist/` using Node's gzip imp
 ## Remaining work
 
 1. Extend browser coverage for dropped action responses, reconnects, and old-host delayed snapshots; retain the new late-join, timeout, and host-migration regressions.
-2. Extend multiplayer browser coverage for placed-turret combat and delayed action responses; store-level victory replication is covered.
+2. Extend multiplayer browser coverage for placed-turret combat and delayed action responses; store-level victory replication and normal-play turret victory are covered.
 3. Verify Pixal3D generation when its required clip-vision weights are available; retain the working TRELLIS.2 path.
 4. Add the planned Cloudflare edge-control, persistent edge storage, TURN credential, and governed CI/canary infrastructure only with the required human review.
 5. Keep the production download below the configured 3.5 MB gzip budget and the core renderer below 600 kB gzip.
 
 ## GitHub handoff
 
-Commits `639d2ec` (exactly-once shard actions), `1107c68` (generated Wayfarer Ally avatar), `caf1567` (verified handoff), `8c18e04` (tool-assisted gathering reach), and `e0df50c` (verified handoff) were pushed to `main` through the repository-local Ed25519 SSH key under `.git/`; private keys and tokens are not committed. The placed-turret combat increment is recorded in the current handoff after its commit. See `ZED-STATIONARY-HANDOFF.md` for the push command and current baseline.
+Commits `639d2ec` (exactly-once shard actions), `1107c68` (generated Wayfarer Ally avatar), `caf1567` (verified handoff), `8c18e04` (tool-assisted gathering reach), `e0df50c` (verified handoff), and `ae9a066` (placed-turret combat victory) were pushed to `main` through the repository-local Ed25519 SSH key under `.git/`; private keys and tokens are not committed. See `ZED-STATIONARY-HANDOFF.md` for the push command and current baseline.
 
 See `ZED-STATIONARY-HANDOFF.md` for the stationary-agent starting point, environment notes, validation commands, and next actions.
