@@ -12,7 +12,7 @@ import {
 } from '../packages/core-engine/src/network';
 import type { AuthoritativeSnapshot, PeerMessage, WorldAction } from '../packages/core-engine/src/network';
 import { createInitialWorld, createResourceNodes } from '../packages/core-engine/src/world';
-import { gatherNode } from '../packages/core-engine/src/rules';
+import { gatherNode, RESOURCE_REGROWTH_SECONDS } from '../packages/core-engine/src/rules';
 import { GameStore } from '../src/game-store';
 
 vi.mock('trystero', () => ({ joinRoom: vi.fn() }));
@@ -449,6 +449,47 @@ describe('authoritative shard networking', () => {
       expect(guest.store.world.gathered[node.id]).toBe(1);
     } finally {
       for (const peer of peers) peer.store.dispose();
+    }
+  });
+
+  it('preserves lazy regrowth through a non-host gather and host promotion', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_700_000_000_000);
+    const peers: Array<{ store: GameStore; room: MockRoom }> = [];
+    try {
+      const host = await connectGame('peer-a');
+      peers.push(host);
+      const guest = await connectGame('peer-b', [host]);
+      peers.push(guest);
+      const node = guest.store.nodes.find((candidate) => candidate.kind === 'wood');
+      if (!node) throw new Error('Missing wood node.');
+      const gatheredAt = Date.now() / 1000 - RESOURCE_REGROWTH_SECONDS;
+      for (const peer of [host, guest]) {
+        peer.store.world.gathered[node.id] = node.amount;
+        peer.store.world.resourceRegrowth = { ...peer.store.world.resourceRegrowth, [node.id]: gatheredAt };
+      }
+      guest.store.world.player.x = node.x;
+      guest.store.world.player.z = node.z;
+
+      guest.store.gather();
+      const sent = guest.room.sent.find((entry) => entry.message.type === 'action');
+      if (!sent) throw new Error('The regrown gather action was not sent.');
+      expect(host.store.world.inventory.wood).toBe(9);
+      expect(host.store.world.gathered[node.id]).toBe(1);
+      expect(guest.store.world.inventory.wood).toBe(9);
+      expect(guest.store.world.gathered[node.id]).toBe(1);
+      const regrownAt = host.store.world.resourceRegrowth?.[node.id];
+      expect(regrownAt).toBe(Date.now() / 1000);
+      expect(guest.store.world.resourceRegrowth?.[node.id]).toBe(regrownAt);
+
+      await host.store.connection.leave();
+      expect(guest.store.connection.isHost).toBe(true);
+      expect(guest.store.world.inventory.wood).toBe(9);
+      expect(guest.store.world.gathered[node.id]).toBe(1);
+      expect(guest.store.world.resourceRegrowth?.[node.id]).toBe(regrownAt);
+    } finally {
+      for (const peer of peers) peer.store.dispose();
+      vi.useRealTimers();
     }
   });
 

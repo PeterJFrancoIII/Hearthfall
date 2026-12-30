@@ -1,5 +1,5 @@
 import { createInitialWorld, createResourceNodes, BOSS_POSITION } from '../packages/core-engine/src/world';
-import { canGatherNode, gatherNode, placeStructure, craftItem, maintainNearbyStructure, regrowResources, snapPosition } from '../packages/core-engine/src/rules';
+import { canGatherNode, gatherNode, placeStructure, craftItem, maintainNearbyStructure, regrowResources, snapPosition, RESOURCE_REGROWTH_SECONDS } from '../packages/core-engine/src/rules';
 import { applyNewerSnapshot } from '../packages/core-engine/src/network';
 import type { AuthoritativeSnapshot, WorldAction, WorldActionResult } from '../packages/core-engine/src/network';
 
@@ -158,7 +158,12 @@ export class GameStore {
 
   nearestNode(): ResourceNode | undefined {
     return this.nodes
-      .filter((node) => (this.world.gathered[node.id] ?? 0) < node.amount)
+      .filter((node) => {
+        const gathered = this.world.gathered[node.id] ?? 0;
+        const regrowthDue = gathered >= node.amount
+          && Date.now() / 1000 - (this.world.resourceRegrowth?.[node.id] ?? 0) >= RESOURCE_REGROWTH_SECONDS;
+        return gathered < node.amount || regrowthDue;
+      })
       .sort((a, b) => Math.hypot(a.x - this.world.player.x, a.z - this.world.player.z) - Math.hypot(b.x - this.world.player.x, b.z - this.world.player.z))[0];
   }
 
