@@ -147,6 +147,24 @@ test('persists a crafted-gear boss victory', async ({ page }) => {
   await expect(page.locator('#boss-status')).toHaveText('Defeated · the ruins are quiet');
 });
 
+test('a placed Watch Turret defeats the Mist Warden in normal play', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openGame(page);
+  await page.keyboard.press('b');
+  await page.locator('[data-building="watch-turret"]').click();
+  await page.locator('#place-building').click();
+  expect((await snapshot(page)).structures.some((structure) => structure.typeId === 'watch-turret')).toBe(true);
+  await moveTo(page, { x: -18, z: -17 });
+  await expect.poll(() => page.evaluate(() => window.__hearthfallDebug?.snapshot().boss.defeated), { timeout: 60_000 }).toBe(true);
+  await page.evaluate(() => window.__hearthfallDebug?.persist());
+  const beforeReload = await snapshot(page);
+  await page.reload();
+  await expect(page.locator('body')).toHaveClass(/\bready\b/);
+  const afterReload = await snapshot(page);
+  expect(afterReload.boss.defeated).toBe(true);
+  expect(afterReload.structures).toEqual(beforeReload.structures);
+});
+
 test('persists a three-parry boss victory', async ({ page }) => {
   await openGame(page);
   await moveTo(page, { x: -18, z: -17 });

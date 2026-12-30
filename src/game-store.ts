@@ -68,6 +68,10 @@ export class GameStore {
     this.emit();
   }
 
+  refreshEncounterForTest(): void {
+    this.refreshEncounter();
+  }
+
   async start(): Promise<void> {
     if (this.started) return;
     this.started = true;
@@ -470,6 +474,10 @@ export class GameStore {
       } else {
         const events = action.kind === 'attack' ? this.encounter.attack(true) : this.encounter.parry();
         for (const event of events) this.handleCombatEvent(event);
+        this.world.player.health = this.encounter.playerHealth;
+        this.world.boss.defeated = this.encounter.isDefeated;
+        this.world.boss.health = this.encounter.health;
+        this.world.boss.parries = this.encounter.parries;
         result.ok = events.some((event) => event === 'hit' || event === 'parry' || event === 'defeated');
         result.message = this.message;
       }

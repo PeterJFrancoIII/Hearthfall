@@ -11,8 +11,8 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 ## Current baseline
 
 - The source prototype is implemented; it is not a finished production release.
-- Typecheck, **8 test files / 58 Vitest tests**, production build, and **13 Playwright tests** have passed across development, production, and multiplayer suites.
-- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Commits `639d2ec`, `1107c68`, `caf1567`, and `8c18e04` (tool-assisted gathering reach) are pushed to `main`; `origin/main` is the current baseline.
+- Typecheck, **8 test files / 59 Vitest tests**, production build, and **14 Playwright tests** have passed across development, production, and multiplayer suites.
+- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Commits `639d2ec`, `1107c68`, `caf1567`, `8c18e04`, and `e0df50c` are pushed to `main`; the current placed-turret combat increment is recorded below after its commit.
 - No Tier 3 infrastructure file is changed in the current increments.
 
 ## First actions for the stationary agent
@@ -63,7 +63,9 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 - `639d2ec`: request-only host-authoritative actions, action IDs/retries/results, exact multiplayer browser assertions, and newest-snapshot host handoff. Verified with **57 Vitest tests**, **12 Playwright tests**, typecheck, and production build.
 - `1107c68`: Wayfarer Ally 2D concept and TRELLIS.2 GLB, remote-avatar 3D rendering with sprite fallback, and model lifecycle browser assertions. Full gate passed: typecheck, **57 Vitest tests**, **12 Playwright tests**, and production build.
 - `8c18e04`: crafted matching tools extend gathering reach from 3 to 4 world units for local and remote host-authoritative gathering, with a new browser regression. Full gate passed: typecheck, **58 Vitest tests**, **13 Playwright tests**, and production build.
-- Final production gzip: **2,224.20 kB / 2,224,199 bytes total** and **251.60 kB / 251,602 bytes initial renderer**, within the 3,500/600 kB budgets. PWA precache contains 13 entries.
+- `e0df50c`: verified gathering handoff.
+- Current uncommitted increment: a placed Watch Turret defeats the Mist Warden in normal browser play and persists after reload; remote attack results now synchronize authoritative boss/player health before snapshots. Full gate passed: typecheck, **59 Vitest tests**, **14 Playwright tests**, and production build. Commit and push are recorded after completion.
+- Final production gzip: **2,224.22 kB / 2,224,222 bytes total** and **251.63 kB / 251,625 bytes initial renderer**, within the 3,500/600 kB budgets. PWA precache contains 13 entries.
 - Push with:
 
   ```text

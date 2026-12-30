@@ -532,6 +532,35 @@ describe('authoritative shard networking', () => {
     }
   });
 
+  it('applies a remote turret victory once and replicates it', async () => {
+    const peers: Array<{ store: GameStore; room: MockRoom }> = [];
+    try {
+      const host = await connectGame('peer-a');
+      peers.push(host);
+      const guest = await connectGame('peer-b', [host]);
+      peers.push(guest);
+      host.store.world.structures.push({
+        id: 'shared-turret', typeId: 'watch-turret', x: 4, y: 0, z: 4, rotation: 0, hp: 100,
+        ownerHash: 'peer-a', lastMaintainedEpochHr: 1, flags: 0,
+      });
+      host.store.refreshEncounterForTest();
+      host.store.world.boss = { defeated: false, health: 1, parries: 0 };
+      host.store.refreshEncounterForTest();
+      const action: WorldAction = { kind: 'attack', x: -18, z: -17 };
+      guest.store.world.player.x = action.x;
+      guest.store.world.player.z = action.z;
+      guest.store.attack();
+      const sent = guest.room.sent.find((entry) => entry.message.type === 'action');
+      if (!sent) throw new Error('The attack action was not sent.');
+      expect(host.store.world.boss.defeated).toBe(true);
+      host.room.receive(sent.message, 'peer-b');
+      expect(host.store.world.boss.defeated).toBe(true);
+      for (const peer of [host, guest]) expect(peer.store.world.boss.defeated).toBe(true);
+    } finally {
+      for (const peer of peers) peer.store.dispose();
+    }
+  });
+
   it('rejects a dropped action and ignores an earlier result after a same-id retry', async () => {
     vi.useFakeTimers();
     try {
