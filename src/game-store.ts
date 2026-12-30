@@ -42,7 +42,7 @@ export class GameStore {
   private lastVoiceCreditHour = 0;
   private lastWorldRevision = 0;
   private started = false;
-  private physics: MovementPhysics | undefined;
+  physics: MovementPhysics | undefined;
   private physicsReady = false;
   remoteAvatars = new Map<string, { x: number; z: number }>();
 
@@ -53,6 +53,10 @@ export class GameStore {
 
   private emit(): void {
     for (const listener of this.listeners) listener();
+  }
+
+  emitForDebug(): void {
+    this.emit();
   }
 
   async start(): Promise<void> {
@@ -87,7 +91,9 @@ export class GameStore {
     const delta = Math.min((now - this.lastFrame) / 1000, 0.05);
     this.lastFrame = now;
     if (!this.started || this.panel !== null) return;
+    const previousPlaySeconds = this.world.player.activePlaySeconds;
     this.world.player.activePlaySeconds += delta;
+    if (Math.floor(previousPlaySeconds) !== Math.floor(this.world.player.activePlaySeconds)) this.emit();
     const earnedHour = Math.floor(this.world.player.activePlaySeconds / (3 * 60 * 60));
     if (earnedHour > this.lastVoiceCreditHour) {
       this.world.player.voiceCredits += (earnedHour - this.lastVoiceCreditHour) * 5;

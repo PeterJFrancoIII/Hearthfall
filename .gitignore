@@ -10,3 +10,6 @@ tests/human-server.pid
 tests/env-inspect.json
 tests/asset-nodes.json
 tests/human-server-check.json
+test-results/
+playwright-report/
+__pycache__/

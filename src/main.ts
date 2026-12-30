@@ -3,6 +3,7 @@ import { GameRenderer } from '../packages/core-engine/src/renderer';
 import { game } from './game-store';
 import { updateHud, updateMovement } from './ui';
 import { snapPosition } from '../packages/core-engine/src/rules';
+import type { ResourceNode, WorldState } from '../packages/core-engine/src/types';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game-canvas');
 if (!canvas) throw new Error('Missing game canvas.');
@@ -21,6 +22,49 @@ renderer.onFrame = (delta) => {
 renderer.onReady = () => {
   document.body.classList.add('ready');
 };
+
+declare global {
+  interface Window {
+    __hearthfallDebug: {
+      player: () => { x: number; z: number; activePlaySeconds: number };
+      nearestNode: () => ResourceNode | undefined;
+      resourceNodes: () => ResourceNode[];
+      combat: () => {
+        phase: string;
+        telegraphRemaining: number;
+      };
+      remoteAvatarCount: () => number;
+      moveTo: (position: { x: number; z: number }) => void;
+      modelBounds: () => Readonly<Record<string, readonly number[] | undefined>>;
+      advancePlaytime: (seconds: number) => void;
+      persist: () => Promise<void>;
+      snapshot: () => WorldState;
+    };
+  }
+}
+
+if (new URLSearchParams(window.location.search).has('debug')) {
+  window.__hearthfallDebug = {
+    player: () => ({ x: game.world.player.x, z: game.world.player.z, activePlaySeconds: game.world.player.activePlaySeconds }),
+    nearestNode: () => game.nearestNode(),
+    resourceNodes: () => game.nodes.map((node) => ({ ...node })),
+    combat: () => ({ phase: game.encounter.phase, telegraphRemaining: game.encounter.telegraphRemaining }),
+    remoteAvatarCount: () => game.remoteAvatars.size,
+    moveTo: (position) => {
+      game.world.player.x = position.x;
+      game.world.player.z = position.z;
+      game.physics?.setPosition(position);
+      game.emitForDebug();
+    },
+    modelBounds: () => renderer.getModelBounds(),
+    advancePlaytime: (seconds: number) => {
+      game.world.player.activePlaySeconds += seconds;
+      game.emitForDebug();
+    },
+    persist: () => game.persist(),
+    snapshot: () => structuredClone(game.world),
+  };
+}
 
 void game.start().then(() => {
   renderer.setWorld(game.world);

@@ -6,7 +6,7 @@ Hearthfall is a web-first, player-guided survival-crafting prototype based on `0
 
 The prototype includes:
 
-- A Three.js/WebGL-rendered coast and Mist Ruin boss zone.
+- A Three.js/WebGL-rendered coast and Mist Ruin boss zone with generated Wayfarer, Mist Warden, and Hearth Core GLBs.
 - WASD/arrow movement, with a lazily loaded Rapier physics module and a fallback movement path.
 - Gathering wood, stone, and shards; six craftable items; seven building primitives.
 - Snap-grid building anchored to a Hearth Core, structure maintenance, lazy three-stage decay, and blueprint vaulting.
@@ -43,35 +43,37 @@ Controls: **WASD/arrows** move, **Shift** runs, **E** gathers, **C** crafts, **B
 
 ## Persistence and invariants
 
-The save schema is version 1. Structure records are exactly 20 bytes. Existing numeric content IDs are append-only, worlds are not intentionally wiped, decay is based on UTC epoch hours and evaluated lazily, and player prose is sanitized before local extraction. The save repository now removes its OPFS snapshot during `clear()` so a cleared world cannot be restored from that snapshot.
+The save schema is version 1. Structure records are exactly 20 bytes. Existing numeric content IDs are append-only, worlds are not intentionally wiped, decay is based on UTC epoch hours and evaluated lazily, and player prose is sanitized before local extraction. The save repository removes its OPFS snapshot during `clear()` so a cleared world cannot be restored from that snapshot.
 
-Tier 3 files (`constitution.json`, `packages/economy/`, `infra/`, and `.github/workflows/`) require explicit human review under the project rules. No Tier 3 file was changed for the summary/handoff upload.
+Tier 3 files (`constitution.json`, `packages/economy/`, `infra/`, and `.github/workflows/`) require explicit human review under the project rules. No Tier 3 file is changed in this increment.
 
-## Asset Forge status
+## Asset generation status
 
-The local Asset Forge bridge is outside this game directory at `D:\Local_LLMs\ASUS G18 Local LLM 12.19.26\LLM-Stack\mcp\asset_forge_mcp.py`. Existing artifacts under `tests/asset-forge-output/` show successful 2D PNG and five-map PBR generation. A direct ComfyUI object-info request returned HTTP 200 and the Trellis2/Pixal3D model files are present.
+The local Asset Forge bridge is outside this game directory at `D:\Local_LLMs\ASUS G18 Local LLM 12.19.26\LLM-Stack\mcp\asset_forge_mcp.py`. Existing artifacts under `tests/asset-forge-output/` show successful 2D PNG and five-map PBR generation. A direct ComfyUI object-info request returned HTTP 200.
 
-The 3D path is **not complete**. `_run_3d_inner()` stages an input image and returns `ok: true` with node information, but does not queue a complete generation workflow or collect a GLB. Trellis2 and Pixal3D therefore should not be reported as working 3D generators until actual `.glb` outputs are produced and verified.
+The external Asset Forge bridge remains a separate integration. The game includes a native ComfyUI generation script at `scripts/generate_3d_assets.py` and three generated GLB assets in `public/models/`. The renderer loads those assets with `GLTFLoader`, normalizes and aligns them, and supplies fallbacks when loading fails. See `scripts/3D-ASSET-GENERATION.md` for generation and verification details. Pixal3D remains unverified because its required clip-vision weights are unavailable.
 
 ## Verified baseline
 
-The following checks were run successfully before this documentation upload:
+The following checks were run successfully in the current worktree:
 
-- `npm install --no-audit --no-fund`: up to date.
-- `npm run typecheck`: passed.
-- `npm test`: **8 test files, 39 tests passed**.
-- `npm run build`: passed; PWA generated 8 precache entries.
-- Emitted gzip sizes included main JS **226.01 kB**, lazy physics JS **1,675.00 kB**, and CSS **2.84 kB**. The build emitted a large-chunk warning for the lazy physics module; this is not a test failure.
+- `npm run typecheck`: passed, including Playwright configuration and tests.
+- `npm test`: **8 test files, 39 tests passed** (Playwright is excluded through `vitest.config.ts`).
+- `npm run build`: passed; PWA generated 11 precache entries. The build retains Vite's large-chunk warning for the lazy physics module.
+- `npm run test:browser`: **7 tests passed**, covering GLB loading, first-frame rendering, all resource kinds, all seven building primitives, persistence, both boss victory paths, Wish Forge submit/vote, and mobile rendering.
+- `npm run test:browser:production`: **1 test passed**, including a service-worker-controlled offline reload.
+- `npm run test:browser:multiplayer -- --output=test-results/multiplayer-final --workers=1`: **1 test passed** in two real browser contexts; peer presence, replicated gathering, and departure were observed.
 
-Browser visual QA, a real two-browser WebRTC session, and a production PWA offline/reload test have not been completed. `dist/` and `node_modules/` are generated and excluded from source control.
+The production budget check measures every file in `dist/` using Node's gzip implementation. Complete `dist` output is **2,056.27 kB gzip (2,056,271 bytes)** against the **3,500 kB** budget. The initial HTML/entry JS/CSS/PWA metadata subset is **249.37 kB gzip (249,366 bytes)** against the **600 kB** renderer budget. The lazy physics chunk is **1,649.86 kB gzip** and is not part of the initial renderer subtotal. These measurements are reproducible with `npm run budget:production` after a build.
+
+`dist/`, `node_modules/`, `test-results/`, and Playwright reports are generated and excluded from source control.
 
 ## Remaining work
 
-1. Run and automate the browser smoke checklist in `tests/visual-qa/smoke.spec.md`, including desktop/mobile screenshots and save reload.
-2. Review and test multiplayer late join, host migration, duplicate actions, prediction convergence, reconnects, and remote avatar removal.
-3. Implement a real ComfyUI 3D workflow ending in an exported GLB and verify both engines.
-4. Add the planned Cloudflare edge-control, persistent edge storage, TURN credential, and governed CI/canary infrastructure only with the required human review.
-5. Keep the production download below the configured 3.5 MB gzip budget and the core renderer below 600 kB gzip.
+1. Extend multiplayer coverage for late join, host migration, duplicate actions, prediction convergence, reconnects, and remote avatar lifecycle.
+2. Verify Pixal3D generation when its required clip-vision weights are available; retain the working TRELLIS.2 path.
+3. Add the planned Cloudflare edge-control, persistent edge storage, TURN credential, and governed CI/canary infrastructure only with the required human review.
+4. Keep the production download below the configured 3.5 MB gzip budget and the core renderer below 600 kB gzip.
 
 ## GitHub handoff
 

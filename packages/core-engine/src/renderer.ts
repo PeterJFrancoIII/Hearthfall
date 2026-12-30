@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createResourceNodes, BOSS_POSITION } from './world';
 import { palettes } from '../../content-packs/content';
 import type { BuildingType, ResourceNode, Structure, WorldState } from './types';
@@ -74,6 +75,55 @@ function makeSprite(kind: 'hero' | 'resources' | 'skirmisher' | 'boss', scale = 
   return sprite;
 }
 
+function prepareModel(source: THREE.Group, height: number): THREE.Group {
+  const model = source.clone(true) as THREE.Group;
+  const bounds = new THREE.Box3().setFromObject(model);
+  const size = bounds.getSize(new THREE.Vector3());
+  model.scale.multiplyScalar(height / Math.max(size.y, 0.001));
+  bounds.setFromObject(model);
+  const center = bounds.getCenter(new THREE.Vector3());
+  model.position.x -= center.x;
+  model.position.y -= bounds.min.y;
+  model.position.z -= center.z;
+  model.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    object.castShadow = true;
+    object.receiveShadow = true;
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of materials) {
+      if (material instanceof THREE.MeshStandardMaterial) {
+        material.roughness = 1;
+        material.metalness = 0;
+        material.flatShading = true;
+        material.needsUpdate = true;
+      }
+    }
+  });
+  const wrapper = new THREE.Group();
+  wrapper.add(model);
+  wrapper.name = `model-${height}`;
+  return wrapper;
+}
+
+function disposeObject(root: THREE.Object3D): void {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  const textures = new Set<THREE.Texture>();
+  root.traverse((object) => {
+    if (!(object instanceof THREE.Mesh) && !(object instanceof THREE.Sprite)) return;
+    if (object instanceof THREE.Mesh) geometries.add(object.geometry);
+    for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+      materials.add(material);
+      for (const value of Object.values(material)) {
+        if (value instanceof THREE.Texture) textures.add(value);
+      }
+    }
+  });
+  for (const geometry of geometries) geometry.dispose();
+  for (const texture of textures) texture.dispose();
+  for (const material of materials) material.dispose();
+}
+
 const BUILDING_TYPES: readonly BuildingType[] = ['floor', 'wall', 'doorway', 'roof', 'pillar', 'stair', 'hearth'];
 
 function makeBuildingGeometry(typeId: BuildingType): THREE.BufferGeometry {
@@ -122,9 +172,15 @@ export class GameRenderer {
   private readonly remoteSprites = new Map<string, THREE.Sprite>();
   private readonly bossSprite: THREE.Sprite;
   private readonly bossLight: THREE.PointLight;
+  private playerModel: THREE.Group | undefined;
+  private bossModel: THREE.Group | undefined;
+  private hearthTemplate: THREE.Group | undefined;
+  private readonly hearthModels = new Map<string, THREE.Group>();
+  private currentStructures: Structure[] = [];
   private readonly clock = new THREE.Clock();
   private disposed = false;
   private animationFrame = 0;
+  private playerModelBounds: number[] | undefined;
   onFrame: ((delta: number) => void) | undefined;
   onReady: (() => void) | undefined;
 
@@ -181,10 +237,48 @@ export class GameRenderer {
     this.scene.add(this.bossLight);
     this.hearthLight.position.set(0, 1, 0);
     this.scene.add(this.hearthLight);
+    this.loadModels();
 
     this.resize();
     window.addEventListener('resize', this.resize);
-    this.animate();
+    this.animationFrame = requestAnimationFrame(this.animate);
+  }
+
+  private loadModels(): void {
+    const loader = new GLTFLoader();
+    const load = async (name: string, height: number): Promise<THREE.Group | undefined> => {
+      const gltf = await loader.loadAsync(`/models/${name}.glb`);
+      const model = prepareModel(gltf.scene, height);
+      if (this.disposed) {
+        disposeObject(model);
+        return undefined;
+      }
+      return model;
+    };
+
+    void load('wayfarer', 1.8).then((model) => {
+      if (!model) return;
+      this.playerModel = model;
+      this.playerModelBounds = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).toArray();
+      model.position.copy(this.playerSprite.position);
+      this.playerSprite.visible = false;
+      this.scene.add(model);
+    }).catch(() => undefined);
+    void load('mist-warden', 2.4).then((model) => {
+      if (!model) return;
+      this.bossModel = model;
+      model.position.copy(this.bossSprite.position);
+      model.visible = this.bossLight.visible;
+      this.bossSprite.visible = false;
+      this.scene.add(model);
+    }).catch(() => undefined);
+    void load('hearth-core', 1.2).then((model) => {
+      if (!model) return;
+      this.hearthTemplate = model;
+      model.visible = false;
+      this.scene.add(model);
+      this.syncBuildings(this.currentStructures);
+    }).catch(() => undefined);
   }
 
   private readonly resize = (): void => {
@@ -194,6 +288,14 @@ export class GameRenderer {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
   };
+
+  getModelBounds(): Readonly<Record<string, readonly number[] | undefined>> {
+    return {
+      wayfarer: this.playerModelBounds,
+      'mist-warden': this.bossModel ? new THREE.Box3().setFromObject(this.bossModel).getSize(new THREE.Vector3()).toArray() : undefined,
+      'hearth-core': this.hearthTemplate ? new THREE.Box3().setFromObject(this.hearthTemplate).getSize(new THREE.Vector3()).toArray() : undefined,
+    };
+  }
 
   setRemoteAvatars(avatars: ReadonlyMap<string, { x: number; z: number }>): void {
     const activeIds = new Set(avatars.keys());
@@ -218,10 +320,15 @@ export class GameRenderer {
 
   setWorld(world: WorldState): void {
     this.playerSprite.position.set(world.player.x, 0.06, world.player.z);
+    this.playerModel?.position.copy(this.playerSprite.position);
     this.camera.position.set(world.player.x + 10, 14, world.player.z + 16);
     this.camera.lookAt(world.player.x, 0, world.player.z);
     this.bossSprite.visible = !world.boss.defeated;
     this.bossLight.visible = !world.boss.defeated;
+    if (this.bossModel) {
+      this.bossModel.position.copy(this.bossSprite.position);
+      this.bossModel.visible = !world.boss.defeated;
+    }
     this.syncBuildings(world.structures);
     for (const [id, sprite] of this.nodeSprites) {
       sprite.visible = (world.gathered[id] ?? 0) < (this.nodes.find((node) => node.id === id)?.amount ?? 0);
@@ -229,6 +336,7 @@ export class GameRenderer {
   }
 
   syncBuildings(structures: Structure[]): void {
+    this.currentStructures = structures;
     const counts = new Map<BuildingType, number>();
     for (const typeId of BUILDING_TYPES) counts.set(typeId, 0);
     for (const structure of structures) counts.set(structure.typeId, (counts.get(structure.typeId) ?? 0) + 1);
@@ -269,7 +377,7 @@ export class GameRenderer {
         this.buildingCapacities.set(typeId, Math.max(count, 32));
         this.scene.add(batch);
       }
-      batch.count = count;
+      batch.count = typeId === 'hearth' && this.hearthTemplate ? 0 : count;
     }
     for (const [typeId, batch] of this.buildingBatches) {
       if ((counts.get(typeId) ?? 0) === 0) {
@@ -281,6 +389,8 @@ export class GameRenderer {
         this.buildingCapacities.delete(typeId);
       }
     }
+
+    this.syncHearthModels(structures);
 
     const indices = new Map<BuildingType, number>();
     for (const structure of structures) {
@@ -301,6 +411,29 @@ export class GameRenderer {
     if (hearth) this.hearthLight.position.set(hearth.x, hearth.y + 1, hearth.z);
   }
 
+  private syncHearthModels(structures: Structure[]): void {
+    const hearths = structures.filter((structure) => structure.typeId === 'hearth');
+    const activeIds = new Set(hearths.map((structure) => structure.id));
+    for (const [id, model] of this.hearthModels) {
+      if (!activeIds.has(id)) {
+        this.scene.remove(model);
+        this.hearthModels.delete(id);
+      }
+    }
+    if (!this.hearthTemplate) return;
+    for (const structure of hearths) {
+      let model = this.hearthModels.get(structure.id);
+      if (!model) {
+        model = this.hearthTemplate.clone(true) as THREE.Group;
+        model.visible = true;
+        this.hearthModels.set(structure.id, model);
+        this.scene.add(model);
+      }
+      model.position.set(structure.x, structure.y + 0.1, structure.z);
+      model.rotation.y = structure.rotation * Math.PI / 2;
+    }
+  }
+
   setBuildPreview(position: { x: number; z: number }, visible: boolean): void {
     let preview = this.scene.getObjectByName('build-preview') as THREE.Mesh | undefined;
     if (!preview) {
@@ -314,6 +447,13 @@ export class GameRenderer {
 
   setBossTelegraph(active: boolean): void {
     this.bossSprite.material.color.set(active ? '#ffb4a2' : '#ffffff');
+    this.bossModel?.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        if (material instanceof THREE.MeshStandardMaterial) material.color.set(active ? '#ffb4a2' : '#ffffff');
+      }
+    });
   }
 
   private animate = (): void => {
@@ -334,18 +474,9 @@ export class GameRenderer {
     window.removeEventListener('resize', this.resize);
     this.buildingAtlas.dispose();
     this.scene.traverse((object) => {
-      if (object instanceof THREE.InstancedMesh) {
-        object.dispose();
-      } else if (object instanceof THREE.Mesh || object instanceof THREE.Sprite) {
-        if (object instanceof THREE.Mesh) object.geometry.dispose();
-        const materials = Array.isArray(object.material) ? object.material : [object.material];
-        for (const material of materials) {
-          const textured = material as THREE.Material & { map?: THREE.Texture };
-          textured.map?.dispose();
-          material.dispose();
-        }
-      }
+      if (object instanceof THREE.InstancedMesh) object.dispose();
     });
+    disposeObject(this.scene);
     this.renderer.dispose();
   }
 }

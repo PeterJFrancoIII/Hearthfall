@@ -1,0 +1,134 @@
+import { expect, test, type Page } from '@playwright/test';
+import type { BuildingType, ResourceId, ResourceNode, WorldState } from '../../packages/core-engine/src/types';
+
+const baseUrl = new URL(process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:5173');
+baseUrl.searchParams.set('debug', '1');
+const url = baseUrl.href;
+
+async function openGame(page: Page): Promise<void> {
+  await page.goto(url);
+  await expect(page.locator('body')).toHaveClass(/\bready\b/);
+  await expect(page.locator('#game-canvas')).toHaveAttribute('data-first-frame-rendered', 'true');
+}
+
+async function snapshot(page: Page): Promise<WorldState> {
+  const value = await page.evaluate(() => window.__hearthfallDebug?.snapshot());
+  if (!value) throw new Error('Hearthfall debug API is unavailable.');
+  return value;
+}
+
+async function moveTo(page: Page, position: { x: number; z: number }): Promise<void> {
+  await page.evaluate((target) => window.__hearthfallDebug?.moveTo(target), position);
+}
+
+async function gatherAll(page: Page, node: ResourceNode): Promise<void> {
+  await moveTo(page, node);
+  for (let press = 0; press < node.amount; press += 1) await page.keyboard.press('e');
+  expect((await snapshot(page)).gathered[node.id]).toBe(node.amount);
+}
+
+test('gathers wood, stone, and shard nodes through the browser controls', async ({ page }) => {
+  await openGame(page);
+  const nodes = await page.evaluate(() => window.__hearthfallDebug?.resourceNodes() ?? []);
+  for (const kind of ['wood', 'stone', 'shard'] as const satisfies ResourceId[]) {
+    const node = nodes.find((candidate) => candidate.kind === kind);
+    if (!node) throw new Error(`No ${kind} node available.`);
+    await moveTo(page, node);
+    const before = await snapshot(page);
+    await page.keyboard.press('e');
+    const after = await snapshot(page);
+    expect(after.inventory[kind]).toBe(before.inventory[kind] + 1);
+    expect(after.gathered[node.id]).toBe(1);
+  }
+});
+
+test('places and persists every building primitive', async ({ page }) => {
+  await openGame(page);
+  const nodes = await page.evaluate(() => window.__hearthfallDebug?.resourceNodes() ?? []);
+  const resourceNodes = [
+    ...nodes.filter((node) => node.kind === 'wood').slice(0, 4),
+    ...nodes.filter((node) => node.kind === 'stone').slice(0, 3),
+  ];
+  for (const node of resourceNodes) await gatherAll(page, node);
+
+  const types: BuildingType[] = ['floor', 'wall', 'doorway', 'roof', 'pillar', 'stair', 'hearth'];
+  const positions = [
+    { x: 4, z: 4 }, { x: 6, z: 4 }, { x: 8, z: 4 }, { x: 10, z: 4 },
+    { x: 4, z: 6 }, { x: 6, z: 6 }, { x: 8, z: 6 },
+  ];
+  for (const [index, type] of types.entries()) {
+    await moveTo(page, positions[index] ?? { x: 4, z: 4 });
+    await page.keyboard.press('b');
+    await page.locator(`[data-building="${type}"]`).click();
+    await page.locator('#place-building').click();
+  }
+  const beforeReload = await snapshot(page);
+  expect(beforeReload.structures).toHaveLength(8);
+  for (const type of types) expect(beforeReload.structures.some((structure) => structure.typeId === type)).toBe(true);
+  await page.evaluate(() => window.__hearthfallDebug?.persist());
+  await page.reload();
+  await expect(page.locator('body')).toHaveClass(/\bready\b/);
+  const afterReload = await snapshot(page);
+  expect(afterReload.structures.map((structure) => structure.typeId).sort()).toEqual(beforeReload.structures.map((structure) => structure.typeId).sort());
+});
+
+test('persists a crafted-gear boss victory', async ({ page }) => {
+  await openGame(page);
+  await page.keyboard.press('c');
+  await page.locator('[data-item="blade"]').click();
+  await page.keyboard.press('Escape');
+  await moveTo(page, { x: -18, z: -17 });
+  for (let hit = 0; hit < 9; hit += 1) await page.keyboard.press('f');
+  await expect.poll(() => page.evaluate(() => window.__hearthfallDebug?.snapshot().boss.defeated)).toBe(true);
+  await page.evaluate(() => window.__hearthfallDebug?.persist());
+  const beforeReload = await snapshot(page);
+  await page.reload();
+  await expect(page.locator('body')).toHaveClass(/\bready\b/);
+  const afterReload = await snapshot(page);
+  expect(afterReload.boss).toEqual(beforeReload.boss);
+  await expect(page.locator('#boss-status')).toHaveText('Defeated · the ruins are quiet');
+});
+
+test('persists a three-parry boss victory', async ({ page }) => {
+  await openGame(page);
+  await moveTo(page, { x: -18, z: -17 });
+  for (let parry = 0; parry < 3; parry += 1) {
+    await expect.poll(() => page.evaluate(() => {
+      const combat = window.__hearthfallDebug?.combat();
+      return combat?.phase === 'telegraph' && combat.telegraphRemaining <= 0.3;
+    })).toBe(true);
+    await page.keyboard.press('q');
+    await expect.poll(() => page.evaluate(() => window.__hearthfallDebug?.snapshot().boss.parries)).toBe(parry + 1);
+  }
+  await expect.poll(() => page.evaluate(() => window.__hearthfallDebug?.snapshot().boss.defeated)).toBe(true);
+  await page.evaluate(() => window.__hearthfallDebug?.persist());
+  const beforeReload = await snapshot(page);
+  expect(beforeReload.boss.parries).toBe(3);
+  await page.reload();
+  await expect(page.locator('body')).toHaveClass(/\bready\b/);
+  expect((await snapshot(page)).boss).toEqual(beforeReload.boss);
+});
+
+test('submits, votes for, and reloads a sanitized Wish Forge proposal', async ({ page }) => {
+  await openGame(page);
+  await page.keyboard.press('v');
+  await expect(page.locator('#submit-wish')).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__hearthfallDebug?.advancePlaytime(15 * 60));
+  await page.evaluate(() => window.__hearthfallDebug?.persist());
+  await page.keyboard.press('v');
+  await page.locator('#wish-input').fill('I wish for a timed parry combat mechanic. <!-- private --> https://example.com');
+  await page.locator('#submit-wish').click();
+  const proposal = page.locator('.proposal').first();
+  await expect(proposal).toContainText('Timed parry');
+  expect(await proposal.textContent()).not.toContain('private');
+  expect(await proposal.textContent()).not.toContain('example.com');
+  const vote = page.locator('[data-vote]').first();
+  await vote.click();
+  await expect(proposal).toContainText('1 votes');
+  await page.evaluate(() => window.__hearthfallDebug?.persist());
+  await page.reload();
+  await expect(page.locator('body')).toHaveClass(/\bready\b/);
+  await page.keyboard.press('v');
+  await expect(page.locator('.proposal').first()).toContainText('1 votes');
+});

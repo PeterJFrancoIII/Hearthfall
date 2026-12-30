@@ -2,7 +2,7 @@
 
 ## Assignment
 
-Take over continued development of Hearthfall from the playable prototype in:
+Continue development of Hearthfall from the playable prototype in:
 
 `D:\Local_LLMs\ASUS G18 Local LLM 12.19.26\App Development\Crowd Sourced Game`
 
@@ -11,36 +11,37 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 ## Current baseline
 
 - The source prototype is implemented; it is not a finished production release.
-- The last verified local gate passed: typecheck, **8 test files / 39 tests**, and production build.
-- The project was not a Git repository when this handoff was prepared. The initial source upload is being handled separately; use the repository remote and commit history as the source of truth after upload.
-- No Tier 3 infrastructure file was changed during the persistence fix or documentation upload.
+- Typecheck, **8 test files / 39 Vitest tests**, production build, and **9 Playwright tests** have passed across development, production, and multiplayer suites.
+- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. Use the repository remote and commit history as the source of truth after upload.
+- No Tier 3 infrastructure file is changed in the browser-gameplay increment.
 
 ## First actions for the stationary agent
 
-1. Confirm the checkout is clean and inspect the latest commit.
+1. Inspect the current worktree without resetting intentional changes and review the latest commit.
 2. Re-run the local gate:
 
    ```text
-   cmd /c "npm install --no-audit --no-fund"
    cmd /c "npm run typecheck"
    cmd /c "npm test"
    cmd /c "npm run build"
+   cmd /c "npm run test:browser"
+   cmd /c "npm run test:browser:production"
+   cmd /c "npm run test:browser:multiplayer"
    ```
 
+   Playwright configurations start and reuse the appropriate Vite development or preview server. Run the three browser commands sequentially on this workstation; its artifact cleanup can race when suites run concurrently.
 3. Start the human-test app with `HEARTHFALL-HUMAN-TEST.bat` or `cmd /c "npm run dev"`, then open the Vite URL.
-4. Run the browser checklist in `tests/visual-qa/smoke.spec.md`; do not mark visual QA complete without actual browser execution and screenshots.
-5. Address the highest-value remaining work in this order:
-   - Multiplayer runtime correctness and regression tests.
-   - Real Asset Forge Trellis2/Pixal3D GLB generation.
-   - Browser/PWA end-to-end verification.
+4. Address the highest-value remaining work in this order:
+   - Multiplayer late-join, host migration, reconnect, and remote avatar lifecycle coverage.
+   - Verify Pixal3D generation when its required clip-vision weights are available; the TRELLIS.2 path is already generated and integrated.
    - Human-reviewed Cloudflare infrastructure and canary rollout work.
 
 ## Known issues and constraints
 
 - The terminal wrapper on this Windows workstation has intermittently returned exit code 255, truncated output, or terminated background processes. Prefer bounded commands and capture output to files when necessary. PowerShell profiles may print an unrelated `conda` error; use `cmd.exe /d /s /c` for project commands.
 - GitHub CLI previously reported invalid saved credentials for `PeterJFrancoIII`. Do not print or commit tokens. Re-authenticate with `gh auth login --web` if push authentication is still required.
-- The project is not claimed to have a working two-peer browser session yet. Network unit tests use mocks; real WebRTC, host migration, reconnects, and avatar lifecycle still need browser QA.
-- Asset Forge 2D/PBR artifacts exist, but the 3D bridge is a stub and returns success without a GLB. Do not treat its `ok: true` response as proof of 3D generation.
+- The two-context WebRTC smoke test now passes, but multiplayer late join, host migration, duplicate actions, prediction convergence, reconnects, and avatar lifecycle still need dedicated browser QA.
+- The external Asset Forge bridge remains a stub. The game has its own native ComfyUI script in `scripts/generate_3d_assets.py` and three verified GLB assets in `public/models/`; see `scripts/3D-ASSET-GENERATION.md`.
 - The current renderer is Three.js/WebGL with lazy Rapier physics. The framework's full WebGPU/ECS/Cloudflare vision remains future work.
 - Preserve existing tests. Do not weaken or delete a test to make CI pass.
 

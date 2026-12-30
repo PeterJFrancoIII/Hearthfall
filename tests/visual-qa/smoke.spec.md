@@ -1,14 +1,27 @@
-# Browser smoke-test checklist
+# Browser gameplay tests
 
-Run `npm run dev`, then in a WebGL2-capable browser:
+The Playwright configurations start or reuse the appropriate Vite server. Run development and multiplayer suites separately from the production suite:
 
-1. Confirm the canvas has `data-first-frame-rendered="true"` and the scene is visible.
-2. Move with WASD and gather a nearby node with E; verify the inventory changes.
-3. Open Craft with C, craft the Timber Axe, and verify its cost is deducted.
-4. Open Build with B, select a wall, close the panel, and press B to place it.
-5. Reload and confirm the inventory and structure persist.
-6. Open Wish Forge with V before 15 minutes and verify the locked state; advance active playtime and verify submission.
-7. Travel to the Mist Warden, test both crafted-gear and three-parry victory paths, reload, and confirm the boss stays defeated.
-8. Open two browser contexts, enter the same shard code, and verify peer connection/status without local inventory overwrites.
+```text
+npm run test:browser
+npm run test:browser:production
+npm run test:browser:multiplayer
+```
 
-Capture desktop and mobile-portrait screenshots for visual QA. Automated Playwright browser execution was not available in the current terminal session.
+Set `PLAYWRIGHT_BASE_URL` to test another development server. Production uses `http://127.0.0.1:4173` and `playwright.production.config.ts`.
+
+## Automated coverage
+
+- `smoke.spec.ts`: GLB responses and bounds, first-frame rendering, crafting/building, exact save/reload state, automatic active-playtime display, and mobile viewport rendering.
+- `gameplay.spec.ts`: wood, stone, and shard gathering; all seven building primitives and persistence; crafted-gear and three-parry Mist Warden defeat after reload; Wish Forge unlock, sanitized submission, voting, and persistence.
+- `production.spec.ts`: service-worker registration and an offline production reload.
+- `multiplayer.spec.ts`: two real browser contexts, WebRTC peer presence, replicated gathering, and remote departure.
+
+Desktop and mobile screenshots are retained under `tests/visual-qa/`. Generated Playwright artifacts are ignored.
+
+## Remaining manual or extended checks
+
+1. Exercise the turret Mist Warden victory path in the browser; unit tests and both direct/parry browser paths cover the other victory mechanics.
+2. Extend multiplayer QA for late join, host migration, duplicate actions, prediction convergence, reconnects, and snapshots.
+3. Verify human-facing visual quality and accessibility beyond the smoke assertions.
+4. Verify Pixal3D asset generation separately when its required clip-vision weights are available.
