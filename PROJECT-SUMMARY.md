@@ -43,7 +43,7 @@ Controls: **WASD/arrows** move, **Shift** runs, **E** gathers, **C** crafts, **B
 
 ## Persistence and invariants
 
-The save schema is version 1. Structure records are exactly 20 bytes. Existing numeric content IDs are append-only, worlds are not intentionally wiped, decay is based on UTC epoch hours and evaluated lazily, and player prose is sanitized before local extraction. The save repository removes its OPFS snapshot during `clear()` so a cleared world cannot be restored from that snapshot.
+The save schema is version 1. Structure records are exactly 20 bytes. Existing numeric content IDs are append-only, worlds are not intentionally wiped, decay is based on UTC epoch hours and evaluated lazily, and player prose is sanitized before local extraction. A crafted Hearth Ward grants a seven-day grace period only to non-Hearth structures within six world units of the Hearth Core; distant structures continue to age normally. The save repository removes its OPFS snapshot during `clear()` so a cleared world cannot be restored from that snapshot.
 
 Tier 3 files (`constitution.json`, `packages/economy/`, `infra/`, and `.github/workflows/`) require explicit human review under the project rules. No Tier 3 file is changed in this increment.
 
@@ -58,13 +58,13 @@ The external Asset Forge bridge remains a separate integration. The game include
 The following checks were run successfully in the current worktree:
 
 - `npm run typecheck`: passed, including Playwright configuration and tests.
-- `npm test`: **8 test files, 61 tests passed** (Playwright is excluded through `vitest.config.ts`).
+- `npm test`: **8 test files, 62 tests passed** (Playwright is excluded through `vitest.config.ts`).
 - `npm run build`: passed; PWA generated 13 precache entries. The build retains Vite's large-chunk warning for the lazy physics module.
-- Development Playwright: **11 tests passed**, covering five GLB assets, first-frame rendering, Wayfarer traversal, tool-assisted gathering reach, resource gathering/regrowth with save/reload verification, all eight building primitives, persistence, crafted-gear and placed-turret boss victories, three-parry victory, Wish Forge submit/vote, and mobile rendering.
+- Development Playwright: **12 tests passed**, covering five GLB assets, first-frame rendering, Wayfarer traversal, tool-assisted gathering reach, resource gathering/regrowth with save/reload verification, all eight building primitives, hearth-ward proximity and persistence, crafted-gear and placed-turret boss victories, three-parry victory, Wish Forge submit/vote, and mobile rendering.
 - Production Playwright: **1 test passed**, including a service-worker-controlled offline reload.
 - Multiplayer Playwright: **7 tests passed** in real browser contexts, including exact single-action deltas, remote 3D avatar lifecycle, three-peer gathering, late-peer promotion, original-host departure, reconnect convergence with one elected host, shared-state convergence, a placed Watch Turret defeating the Mist Warden through host-authoritative multiplayer, dropped action-result retry with the same action ID, timed lazy regrowth and gathering after host promotion, and delayed old-host snapshot rejection. Store-level regressions also cover host-authoritative turret victory, duplicate actions, dropped results, stale results, and lazy regrowth through non-host gathering and host promotion.
 
-The production budget check measures every file in `dist/` using Node's gzip implementation. The latest verified build is **2,224.39 kB gzip (2,224,394 bytes)** against the **3,500 kB** budget, with a **251.79 kB gzip (251,794 bytes)** initial renderer subset against the **600 kB** budget. These measurements are reproducible with `npm run budget:production` after a build.
+The production budget check measures every file in `dist/` using Node's gzip implementation. The latest verified build is **2,224.43 kB gzip (2,224,425 bytes)** against the **3,500 kB** budget, with a **251.83 kB gzip (251,831 bytes)** initial renderer subset against the **600 kB** budget. These measurements are reproducible with `npm run budget:production` after a build.
 
 `dist/`, `node_modules/`, `test-results/`, and Playwright reports are generated and excluded from source control.
 
@@ -77,6 +77,6 @@ The production budget check measures every file in `dist/` using Node's gzip imp
 
 ## GitHub handoff
 
-Recent commits include `9bffc4d` (real-browser regrowth through host handoff), `69c316c` (dropped-action retry and delayed snapshot coverage), `c077a98` (delayed old-host snapshot regression), and earlier verified gameplay handoffs through `fb13c49`; all were pushed to `main` through the repository-local Ed25519 SSH key under `.git/`. Private keys and tokens are not committed. See `ZED-STATIONARY-HANDOFF.md` for the push command and current baseline.
+The verified hearth-ward gameplay increment is committed locally as `a650c6b` (Limit hearth ward decay to nearby structures). The accompanying handoff update is also local and has not been pushed. Recent pushed commits include `9bffc4d` (real-browser regrowth through host handoff), `69c316c` (dropped-action retry and delayed snapshot coverage), `c077a98` (delayed old-host snapshot regression), and earlier verified gameplay handoffs through `fb13c49`. Private keys and tokens are not committed. See `ZED-STATIONARY-HANDOFF.md` for the push command and current baseline.
 
 See `ZED-STATIONARY-HANDOFF.md` for the stationary-agent starting point, environment notes, validation commands, and next actions.

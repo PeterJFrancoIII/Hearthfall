@@ -11,8 +11,8 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 ## Current baseline
 
 - The source prototype is implemented; it is not a finished production release.
-- Typecheck, **8 test files / 61 Vitest tests**, production build, and **19 Playwright tests** have passed across development, production, and multiplayer suites on the current worktree.
-- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. `9bffc4d` (real-browser regrowth through host handoff) is pushed to `main`; `origin/main` is the current baseline. Earlier handoffs include `69c316c`, `c077a98`, `fb13c49`, `c47527b`, `0c73155`, and `b167490`.
+- Typecheck, **8 test files / 62 Vitest tests**, production build, and **20 Playwright tests** have passed across development, production, and multiplayer suites on the current worktree.
+- The GitHub target is `git@github.com:PeterJFrancoIII/Hearthfall.git`. `aa8b0be` is the current `origin/main` baseline. Local `main` contains the verified hearth-ward gameplay commit `a650c6b` and the accompanying handoff update; these local commits have not been pushed. Earlier pushed handoffs include `9bffc4d`, `69c316c`, `c077a98`, `fb13c49`, `c47527b`, `0c73155`, and `b167490`.
 - No Tier 3 infrastructure file is changed in the current increments.
 
 ## First actions for the stationary agent
@@ -39,6 +39,7 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 ## Known issues and constraints
 
 - The terminal wrapper on this Windows workstation has intermittently returned exit code 255, truncated output, or terminated background processes. Prefer bounded commands and capture output to files when necessary. PowerShell profiles may print an unrelated `conda` error; use `cmd.exe /d /s /c` for project commands.
+- When an older Vite server already owns port 5173, `npm run dev` selects another port. Playwright reuses the server at its configured URL, so explicitly set `PLAYWRIGHT_BASE_URL` to the new server (for example, `http://127.0.0.1:5174`) or stop the stale server before running browser tests.
 - GitHub CLI authentication works, but its OAuth token cannot update `.github/workflows/ci.yml` without `workflow` scope. SSH push authentication works through the repository-local `.git/hearthfall-github` key registered as `Hearthfall development agent`; do not print or commit private keys or tokens.
 - Two-context and three-context WebRTC tests pass, including exact single-action deltas, remote avatar lifecycle, late-peer promotion, original-host departure, reconnect convergence, shared-state convergence, dropped action-result retry with the same action ID, timed lazy regrowth and gathering after host promotion, and delayed old-host snapshot rejection. Non-host actions are request-only and host-authoritative; dropped responses time out after five seconds and can be retried with the same action ID. Unit coverage includes duplicates, retries, stale results, host departure, and newest-snapshot handoff.
 - The external Asset Forge bridge reported success for the Watch Turret without producing a project GLB. The game's verified native ComfyUI script in `scripts/generate_3d_assets.py` produced five GLB assets in `public/models/`, including the Wayfarer Ally remote-avatar model; see `scripts/3D-ASSET-GENERATION.md`.
@@ -70,7 +71,8 @@ Read `PROJECT-SUMMARY.md`, `README.md`, `AGENTS.md`, `constitution.json`, and th
 - `c077a98`: ignores a delayed snapshot from a departed old host after promotion without applying duplicate state or changing the authoritative world. Verified with typecheck, **61 Vitest tests**, **16 Playwright tests**, and production build.
 - `69c316c`: added QA-only browser network controls and real two-context WebRTC regressions proving a dropped action result can be retried with the same action ID without duplicate gathering, and a delayed snapshot from a departed host cannot roll back promoted state. Full gate passed: typecheck, **61 Vitest tests**, **18 Playwright tests** (11 development, 1 production, 6 multiplayer), and production build.
 - `9bffc4d`: added a real two-context WebRTC regression covering the production lazy-regrowth tick after host promotion, followed by gathering the regrown node through the promoted browser. Full gate passed: typecheck, **61 Vitest tests**, **19 Playwright tests** (11 development, 1 production, 7 multiplayer), and production build.
-- Final production gzip: **2,224.39 kB / 2,224,394 bytes total** and **251.79 kB / 251,794 bytes initial renderer**, within the 3,500/600 kB budgets. PWA precache contains 13 entries.
+- `a650c6b`: limited Hearth Ward grace to non-Hearth structures within six world units of the Hearth Core; distant structures age normally and warded blueprints still vault after the grace period. Added unit and browser save/reload regressions. Full gate passed: typecheck, **62 Vitest tests**, **20 Playwright tests** (12 development, 1 production, 7 multiplayer), and production build.
+- Final production gzip: **2,224.43 kB / 2,224,425 bytes total** and **251.83 kB / 251,831 bytes initial renderer**, within the 3,500/600 kB budgets. PWA precache contains 13 entries.
 - Push with:
 
   ```text
