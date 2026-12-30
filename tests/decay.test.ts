@@ -20,6 +20,24 @@ describe('lazy no-wipe decay', () => {
     expect(world.structures.some((structure) => structure.id === 'old-wall')).toBe(false);
   });
 
+  it('applies hearth ward grace only to nearby structures and eventually vaults them', () => {
+    const world = createInitialWorld();
+    const hearth = world.structures[0]!;
+    world.structures.push(
+      { ...hearth, id: 'near-wall', typeId: 'wall', x: 6, z: 0, lastMaintainedEpochHr: 0 },
+      { ...hearth, id: 'far-wall', typeId: 'wall', x: 8, z: 0, lastMaintainedEpochHr: 0 },
+    );
+
+    applyLazyDecay(world, 30 * 24, true);
+    expect(world.structures.some((structure) => structure.id === 'near-wall')).toBe(true);
+    expect(world.structures.some((structure) => structure.id === 'far-wall')).toBe(false);
+    expect(world.vault.map((entry) => entry.id)).toContain('far-wall');
+
+    applyLazyDecay(world, 38 * 24, true);
+    expect(world.structures.some((structure) => structure.id === 'near-wall')).toBe(false);
+    expect(world.vault.map((entry) => entry.id)).toContain('near-wall');
+  });
+
   it('does not duplicate vault records when decay is applied repeatedly', () => {
     const world = createInitialWorld();
     world.structures.push({ ...world.structures[0]!, id: 'old-wall', typeId: 'wall', x: 2, z: 2, lastMaintainedEpochHr: 0 });

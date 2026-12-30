@@ -133,6 +133,41 @@ test('places and persists every building primitive', async ({ page }) => {
   expect(afterReload.structures.map((structure) => structure.typeId).sort()).toEqual(beforeReload.structures.map((structure) => structure.typeId).sort());
 });
 
+test('persists hearth ward decay only around the hearth', async ({ page }) => {
+  await openGame(page);
+  const result = await page.evaluate(async () => {
+    const mainSource = await (await fetch('/src/main.ts')).text();
+    const match = mainSource.match(/import \{ game \} from "([^"]*game-store\.ts[^"]*)"/);
+    const modulePath = match?.[1];
+    if (!modulePath) throw new Error('Unable to locate the live game store module.');
+    const { game } = await import(/* @vite-ignore */ modulePath) as typeof import('../../src/game-store');
+    const template = game.world.structures[0];
+    if (!template) throw new Error('The Hearth Core is missing.');
+    const nowEpochHr = Math.floor(Date.now() / 3_600_000);
+    const oldStructure = { ...template, lastMaintainedEpochHr: nowEpochHr - 30 * 24 };
+    game.world.structures.push(
+      { ...oldStructure, id: 'browser-near-wall', typeId: 'wall' as const, x: 4, z: 0 },
+      { ...oldStructure, id: 'browser-far-wall', typeId: 'wall' as const, x: 20, z: 0 },
+    );
+    game.world.inventory.items.ward = 1;
+    await game.persist();
+    return {
+      structures: game.world.structures.map((structure) => structure.id),
+      vault: game.world.vault.map((entry) => entry.id),
+    };
+  });
+  expect(result.structures).toContain('browser-near-wall');
+  expect(result.structures).not.toContain('browser-far-wall');
+  expect(result.vault).toContain('browser-far-wall');
+
+  await page.reload();
+  await expect(page.locator('body')).toHaveClass(/\bready\b/);
+  const restored = await snapshot(page);
+  expect(restored.structures.map((structure) => structure.id)).toContain('browser-near-wall');
+  expect(restored.structures.map((structure) => structure.id)).not.toContain('browser-far-wall');
+  expect(restored.vault.map((entry) => entry.id)).toContain('browser-far-wall');
+});
+
 test('persists a crafted-gear boss victory', async ({ page }) => {
   await openGame(page);
   await page.keyboard.press('c');
