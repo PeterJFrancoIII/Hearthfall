@@ -653,6 +653,25 @@ describe('authoritative shard networking', () => {
     }
   });
 
+  it('ignores a delayed snapshot from the departed old host after promotion', async () => {
+    const first = await connect('peer-a');
+    const second = await connect('peer-b', [first]);
+    const authoritative = createInitialWorld();
+    authoritative.inventory.wood = 40;
+    first.connection.broadcastState(authoritative);
+    expect(second.room.world.inventory.wood).toBe(40);
+
+    await first.room.leave();
+    expect(second.connection.isHost).toBe(true);
+    const promoted = second.messages.findLast((message) => message.type === 'state');
+    expect(promoted?.payload).toMatchObject({ inventory: { wood: 40 } });
+    const stateMessageCount = second.messages.filter((message) => message.type === 'state').length;
+
+    second.room.receive(stateMessage('peer-a', 1, 3), 'peer-a');
+    expect(second.room.world.inventory.wood).toBe(40);
+    expect(second.messages.filter((message) => message.type === 'state')).toHaveLength(stateMessageCount);
+  });
+
   it('ignores messages from departed peers and clears cached state on reconnection', async () => {
     const { connection, room, messages } = await connect('peer-a');
     room.join('peer-b');
